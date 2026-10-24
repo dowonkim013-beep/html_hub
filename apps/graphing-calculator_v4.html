@@ -1,0 +1,1922 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>그래프판 — 좌표평면 그래프 계산기</title>
+<style>
+  :root{
+    --paper: #F1EEE6;
+    --paper-2: #E8E3D6;
+    --ink: #1B2430;
+    --ink-soft: #5B6472;
+    --line: #D8D2C0;
+    --canvas-bg: #0E1B2C;
+    --canvas-grid-minor: rgba(207,232,255,0.07);
+    --canvas-grid-major: rgba(207,232,255,0.16);
+    --canvas-axis: #CFE8FF;
+    --amber: #E0A72E;
+    --amber-ink: #3A2A05;
+    --danger: #D65B4A;
+    --radius: 10px;
+    --mono: 'SF Mono', 'JetBrains Mono', Menlo, Consolas, 'Courier New', monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Pretendard, 'Noto Sans KR', Roboto, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    font-family:var(--sans);
+    color:var(--ink);
+    background:var(--canvas-bg);
+    overflow:hidden;
+  }
+  #app{
+    display:flex;
+    height:100vh;
+    width:100vw;
+  }
+
+  /* ---------- Sidebar ---------- */
+  #sidebar{
+    width:320px;
+    min-width:320px;
+    background:var(--paper);
+    border-right:1px solid var(--line);
+    display:flex;
+    flex-direction:column;
+    height:100%;
+  }
+  #sidebar-header{
+    padding:16px 16px 10px 16px;
+    border-bottom:1px solid var(--line);
+  }
+  #sidebar-header .eyebrow{
+    font-family:var(--mono);
+    font-size:10.5px;
+    letter-spacing:.14em;
+    color:var(--ink-soft);
+    text-transform:uppercase;
+  }
+  #sidebar-header h1{
+    margin:4px 0 0 0;
+    font-size:19px;
+    font-weight:700;
+    letter-spacing:-0.01em;
+  }
+
+  #expr-list{
+    flex:1;
+    overflow-y:auto;
+    padding:8px 0 8px 0;
+  }
+  .expr-row{
+    display:flex;
+    align-items:center;
+    gap:0;
+    border-bottom:1px solid var(--line);
+    position:relative;
+  }
+  .expr-index{
+    width:36px;
+    min-width:36px;
+    height:44px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--ink-soft);
+  }
+  .color-dot{
+    width:14px;
+    height:14px;
+    border-radius:50%;
+    cursor:pointer;
+    border:2px solid rgba(0,0,0,0.15);
+    flex-shrink:0;
+    transition:transform .12s ease;
+  }
+  .color-dot:hover{ transform:scale(1.15); }
+  .expr-input{
+    flex:1;
+    height:44px;
+    border:none;
+    background:transparent;
+    outline:none;
+    font-family:var(--mono);
+    font-size:14.5px;
+    color:var(--ink);
+    padding:0 8px;
+    min-width:0;
+  }
+  .expr-input::placeholder{ color:#B7AF9A; }
+  .expr-row.has-error .expr-input{ color:var(--danger); }
+  .expr-row.has-error::after{
+    content:"";
+    position:absolute;
+    left:36px; right:0; bottom:0;
+    height:2px;
+    background:var(--danger);
+    opacity:.55;
+  }
+  .expr-actions{
+    display:flex;
+    align-items:center;
+    gap:2px;
+    padding-right:6px;
+    opacity:0;
+    transition:opacity .12s ease;
+  }
+  .expr-row:hover .expr-actions,
+  .expr-row:focus-within .expr-actions{ opacity:1; }
+  .icon-btn{
+    width:26px;
+    height:26px;
+    border:none;
+    background:transparent;
+    color:var(--ink-soft);
+    cursor:pointer;
+    border-radius:6px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-shrink:0;
+  }
+  .icon-btn:hover{ background:var(--paper-2); color:var(--ink); }
+  .expr-row.hidden-curve .expr-input{ color:#B7AF9A; text-decoration:line-through; text-decoration-color:#CFC8B2; }
+
+  #add-row{
+    margin:10px 16px 6px 16px;
+    padding:9px 12px;
+    background:var(--paper-2);
+    border:1px dashed var(--line);
+    border-radius:var(--radius);
+    color:var(--ink-soft);
+    font-family:var(--mono);
+    font-size:12.5px;
+    cursor:pointer;
+    text-align:left;
+  }
+  #add-row:hover{ background:#DEDACB; color:var(--ink); }
+
+  #sidebar-footer{
+    padding:12px 16px 16px 16px;
+    border-top:1px solid var(--line);
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+  }
+  .footer-btn{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+    padding:10px 12px;
+    border-radius:var(--radius);
+    border:none;
+    cursor:pointer;
+    font-family:var(--sans);
+    font-size:13px;
+    font-weight:600;
+  }
+  #download-btn{
+    background:var(--amber);
+    color:var(--amber-ink);
+  }
+  #download-btn:hover{ filter:brightness(1.05); }
+  #reset-btn{
+    background:transparent;
+    color:var(--ink-soft);
+    border:1px solid var(--line);
+  }
+  #reset-btn:hover{ background:var(--paper-2); color:var(--ink); }
+  .hint{
+    font-family:var(--mono);
+    font-size:10.5px;
+    color:var(--ink-soft);
+    line-height:1.5;
+    padding:0 2px;
+  }
+
+  #image-panel{
+    padding:14px 16px;
+    border-top:1px solid var(--line);
+    border-bottom:1px solid var(--line);
+    background:var(--paper-2);
+    display:flex;
+    flex-direction:column;
+    gap:9px;
+  }
+  .panel-eyebrow{
+    font-family:var(--mono);
+    font-size:10px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+  }
+  #image-preview-wrap{
+    border-radius:8px;
+    overflow:hidden;
+    border:1px solid var(--line);
+    max-height:120px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:#fff;
+  }
+  #image-preview{ width:100%; display:block; }
+  .slider-label{
+    display:flex;
+    flex-direction:column;
+    gap:3px;
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--ink-soft);
+  }
+  .slider-label span{ color:var(--ink); font-weight:600; }
+  .slider-label input[type="range"]{ width:100%; accent-color:var(--amber); }
+  .checkbox-label{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    font-family:var(--mono);
+    font-size:11.5px;
+    color:var(--ink-soft);
+    cursor:pointer;
+  }
+  .checkbox-label input{ accent-color:var(--amber); }
+
+  /* ---------- Canvas area ---------- */
+  #canvas-wrap{
+    position:relative;
+    flex:1;
+    height:100%;
+  }
+  #graph-canvas{
+    display:block;
+    width:100%;
+    height:100%;
+    cursor:grab;
+  }
+  #graph-canvas.dragging{ cursor:grabbing; }
+
+  #coord-readout{
+    position:absolute;
+    pointer-events:none;
+    font-family:var(--mono);
+    font-size:11.5px;
+    color:#0E1B2C;
+    background:rgba(241,238,230,0.94);
+    border:1px solid rgba(14,27,44,0.15);
+    padding:3px 7px;
+    border-radius:6px;
+    transform:translate(12px, 12px);
+    white-space:nowrap;
+    display:none;
+    z-index:5;
+  }
+
+  #zoom-controls{
+    position:absolute;
+    right:18px;
+    bottom:18px;
+    display:flex;
+    flex-direction:column;
+    background:rgba(241,238,230,0.92);
+    border-radius:10px;
+    overflow:hidden;
+    border:1px solid rgba(14,27,44,0.15);
+    box-shadow:0 4px 14px rgba(0,0,0,0.25);
+  }
+  #zoom-controls button{
+    width:36px;
+    height:36px;
+    border:none;
+    background:transparent;
+    color:var(--ink);
+    font-size:17px;
+    font-family:var(--sans);
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    line-height:1;
+  }
+  #zoom-controls button:hover{ background:rgba(14,27,44,0.08); }
+  #zoom-controls button:not(:last-child){ border-bottom:1px solid rgba(14,27,44,0.12); }
+
+  #home-btn{
+    position:absolute;
+    right:18px;
+    bottom:132px;
+    width:36px;
+    height:36px;
+    border-radius:10px;
+    background:rgba(241,238,230,0.92);
+    border:1px solid rgba(14,27,44,0.15);
+    box-shadow:0 4px 14px rgba(0,0,0,0.25);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    color:var(--ink);
+  }
+  #home-btn:hover{ background:rgba(255,255,255,1); }
+
+  #canvas-title{
+    position:absolute;
+    left:18px;
+    top:16px;
+    font-family:var(--mono);
+    font-size:10.5px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:rgba(207,232,255,0.55);
+    pointer-events:none;
+  }
+
+  ::-webkit-scrollbar{ width:8px; }
+  ::-webkit-scrollbar-thumb{ background:#CFC8B2; border-radius:4px; }
+  ::-webkit-scrollbar-track{ background:transparent; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="sidebar">
+    <div id="sidebar-header">
+      <div class="eyebrow">DRAFTING TABLE / 001</div>
+      <h1>그래프판</h1>
+    </div>
+    <div id="expr-list"></div>
+    <button id="add-row">+ 새 그래프 추가</button>
+    <div style="flex:1"></div>
+
+    <div id="image-panel">
+      <div class="panel-eyebrow">이미지 → 그래프 자동 변환</div>
+      <input type="file" id="image-input" accept="image/*" style="display:none;">
+      <button id="image-pick-btn" class="footer-btn">🖼 이미지 선택</button>
+
+      <div id="image-preview-wrap" style="display:none;">
+        <img id="image-preview" alt="preview">
+      </div>
+
+      <div id="image-controls" style="display:none;">
+        <label class="slider-label">디테일 <span id="detail-val"></span>
+          <input type="range" id="detail-slider" min="1" max="10" step="1" value="4">
+        </label>
+        <label class="slider-label">윤곽선 민감도 <span id="edge-val"></span>
+          <input type="range" id="edge-slider" min="1" max="10" step="1" value="5">
+        </label>
+        <label class="slider-label">최대 그래프 개수 <span id="maxpieces-val"></span>
+          <input type="range" id="maxpieces-slider" min="20" max="300" step="10" value="140">
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" id="use-color-checkbox" checked>
+          원본 색상 반영
+        </label>
+        <button id="generate-btn" class="footer-btn" style="background:var(--amber); color:var(--amber-ink);">그래프 생성</button>
+        <div id="gen-status" class="hint" style="min-height:14px;"></div>
+      </div>
+    </div>
+
+    <div id="sidebar-footer">
+      <div class="hint">y=x², x²+y²=25, y=sin(x), x=3 처럼 입력하세요. "=" 없이 입력하면 y=식 으로 인식합니다. 정의역 제한은 {-2&lt;x&lt;2} 처럼 뒤에 붙입니다.</div>
+      <button id="download-btn" class="footer-btn">⭳ 이미지로 다운로드</button>
+      <button id="reset-btn" class="footer-btn">시점 초기화</button>
+    </div>
+  </div>
+
+  <div id="canvas-wrap">
+    <div id="canvas-title">좌표평면</div>
+    <canvas id="graph-canvas"></canvas>
+    <div id="coord-readout"></div>
+    <button id="home-btn" title="원점으로 이동">⌂</button>
+    <div id="zoom-controls">
+      <button id="zoom-in" title="확대">+</button>
+      <button id="zoom-out" title="축소">−</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* =========================================================
+   1. TOKENIZER
+   ========================================================= */
+function tokenize(str){
+  const tokens = [];
+  let i = 0;
+  const n = str.length;
+  while(i < n){
+    const c = str[i];
+    if(c === ' ' || c === '\t'){ i++; continue; }
+    if(/[0-9.]/.test(c)){
+      let j = i;
+      while(j < n && /[0-9.]/.test(str[j])) j++;
+      tokens.push({type:'NUM', value: parseFloat(str.slice(i,j))});
+      i = j;
+      continue;
+    }
+    if(/[a-zA-Z]/.test(c)){
+      let j = i;
+      while(j < n && /[a-zA-Z]/.test(str[j])) j++;
+      tokens.push({type:'IDENT', value: str.slice(i,j).toLowerCase()});
+      i = j;
+      continue;
+    }
+    if('+-*/^(),'.includes(c)){
+      const map = {'+':'PLUS','-':'MINUS','*':'STAR','/':'SLASH','^':'CARET','(':'LPAREN',')':'RPAREN',',':'COMMA'};
+      tokens.push({type:map[c], value:c});
+      i++;
+      continue;
+    }
+    if(c === '|'){
+      tokens.push({type:'PIPE', value:'|'});
+      i++;
+      continue;
+    }
+    // unknown char -> throw
+    throw new Error("알 수 없는 문자: '" + c + "'");
+  }
+  return tokens;
+}
+
+/* =========================================================
+   2. PARSER  (recursive descent, implicit multiplication)
+   ========================================================= */
+const FUNC_NAMES = new Set(['sin','cos','tan','asin','acos','atan','sinh','cosh','tanh',
+  'sqrt','abs','log','ln','exp','floor','ceil','round','sign','min','max']);
+const CONSTS = { pi: Math.PI, e: Math.E };
+
+function Parser(tokens){
+  this.toks = tokens;
+  this.pos = 0;
+}
+Parser.prototype.peek = function(){ return this.toks[this.pos]; };
+Parser.prototype.next = function(){ return this.toks[this.pos++]; };
+Parser.prototype.expect = function(type){
+  const t = this.next();
+  if(!t || t.type !== type) throw new Error("구문 오류: '" + type + "' 필요");
+  return t;
+};
+
+Parser.prototype.parseExpression = function(){ return this.parseAddSub(); };
+
+Parser.prototype.parseAddSub = function(){
+  let left = this.parseMulDiv();
+  for(;;){
+    const t = this.peek();
+    if(t && (t.type === 'PLUS' || t.type === 'MINUS')){
+      this.next();
+      const right = this.parseMulDiv();
+      left = {type:'bin', op: t.type === 'PLUS' ? '+' : '-', l:left, r:right};
+    } else break;
+  }
+  return left;
+};
+
+Parser.prototype.parseMulDiv = function(){
+  let left = this.parseUnary();
+  for(;;){
+    const t = this.peek();
+    if(t && (t.type === 'STAR' || t.type === 'SLASH')){
+      this.next();
+      const right = this.parseUnary();
+      left = {type:'bin', op: t.type === 'STAR' ? '*' : '/', l:left, r:right};
+    } else break;
+  }
+  return left;
+};
+
+Parser.prototype.parseUnary = function(){
+  const t = this.peek();
+  if(t && t.type === 'MINUS'){ this.next(); return {type:'neg', v:this.parseUnary()}; }
+  if(t && t.type === 'PLUS'){ this.next(); return this.parseUnary(); }
+  return this.parseImplicit();
+};
+
+Parser.prototype.startsPrimary = function(t){
+  // Note: PIPE is deliberately excluded here. Since '|' is used for both the
+  // opening and closing of |...| (abs), including it would make the implicit-
+  // multiplication lookahead misread a closing pipe as the start of a new
+  // |...| block (e.g. "|x-2|" would fail after consuming "2"). Users can
+  // still write "3*|x|" explicitly.
+  if(!t) return false;
+  return t.type === 'NUM' || t.type === 'IDENT' || t.type === 'LPAREN';
+};
+
+Parser.prototype.parseImplicit = function(){
+  let left = this.parsePow();
+  while(this.startsPrimary(this.peek())){
+    const right = this.parsePow();
+    left = {type:'bin', op:'*', l:left, r:right};
+  }
+  return left;
+};
+
+Parser.prototype.parsePow = function(){
+  let base = this.parsePrimary();
+  const t = this.peek();
+  if(t && t.type === 'CARET'){
+    this.next();
+    const exp = this.parseUnary();
+    base = {type:'pow', base:base, exp:exp};
+  }
+  return base;
+};
+
+Parser.prototype.parsePrimary = function(){
+  const t = this.next();
+  if(!t) throw new Error("식이 완료되지 않았습니다");
+  if(t.type === 'NUM') return {type:'num', value:t.value};
+  if(t.type === 'LPAREN'){
+    const e = this.parseExpression();
+    this.expect('RPAREN');
+    return e;
+  }
+  if(t.type === 'PIPE'){
+    const e = this.parseExpression();
+    this.expect('PIPE');
+    return {type:'abs', v:e};
+  }
+  if(t.type === 'IDENT'){
+    const name = t.value;
+    if(this.peek() && this.peek().type === 'LPAREN'){
+      this.next();
+      const args = [this.parseExpression()];
+      while(this.peek() && this.peek().type === 'COMMA'){
+        this.next();
+        args.push(this.parseExpression());
+      }
+      this.expect('RPAREN');
+      if(!FUNC_NAMES.has(name)) throw new Error("알 수 없는 함수: " + name);
+      return {type:'call', name:name, args:args};
+    }
+    if(name === 'x' || name === 'y') return {type:'var', name:name};
+    if(name in CONSTS) return {type:'const', name:name};
+    throw new Error("알 수 없는 식별자: " + name);
+  }
+  throw new Error("예상치 못한 토큰");
+};
+
+function parseMathString(str){
+  const tokens = tokenize(str);
+  const p = new Parser(tokens);
+  const ast = p.parseExpression();
+  if(p.pos !== tokens.length) throw new Error("식 끝에 남은 토큰이 있습니다");
+  return ast;
+}
+
+/* =========================================================
+   3. COMPILER  (AST -> JS function body string -> Function)
+   ========================================================= */
+function compileNode(node){
+  switch(node.type){
+    case 'num': return String(node.value);
+    case 'var': return node.name;
+    case 'const': return node.name === 'pi' ? 'Math.PI' : 'Math.E';
+    case 'neg': return '(-(' + compileNode(node.v) + '))';
+    case 'abs': return 'Math.abs(' + compileNode(node.v) + ')';
+    case 'pow': return 'Math.pow(' + compileNode(node.base) + ',' + compileNode(node.exp) + ')';
+    case 'bin': {
+      const l = compileNode(node.l), r = compileNode(node.r);
+      return '(' + l + node.op + r + ')';
+    }
+    case 'call': {
+      const args = node.args.map(compileNode);
+      switch(node.name){
+        case 'log': return 'Math.log10(' + args[0] + ')';
+        case 'ln': return 'Math.log(' + args[0] + ')';
+        case 'min': return 'Math.min(' + args.join(',') + ')';
+        case 'max': return 'Math.max(' + args.join(',') + ')';
+        default: return 'Math.' + node.name + '(' + args.join(',') + ')';
+      }
+    }
+    default: throw new Error('알 수 없는 노드');
+  }
+}
+
+function compileToFn(ast){
+  const body = 'try{ var r = ' + compileNode(ast) + '; return (typeof r === "number") ? r : NaN; }catch(e){ return NaN; }';
+  // eslint-disable-next-line no-new-func
+  return new Function('x','y', body);
+}
+
+/* =========================================================
+   4. DOMAIN RESTRICTION  {a<=x<=b}, {x>0}, {-2<y<2, x>0} ...
+   ========================================================= */
+function cmpOp(op){
+  switch(op){
+    case '<': return (a,b)=>a<b;
+    case '<=': return (a,b)=>a<=b;
+    case '>': return (a,b)=>a>b;
+    case '>=': return (a,b)=>a>=b;
+  }
+}
+const NUM_RE = '-?\\d+\\.?\\d*';
+const CHAIN_RE = new RegExp('^(' + NUM_RE + ')\\s*(<=|<)\\s*(x|y)\\s*(<=|<)\\s*(' + NUM_RE + ')$');
+const SIMPLE1_RE = new RegExp('^(x|y)\\s*(<=|<|>=|>)\\s*(' + NUM_RE + ')$');
+const SIMPLE2_RE = new RegExp('^(' + NUM_RE + ')\\s*(<=|<|>=|>)\\s*(x|y)$');
+
+function parseDomainClause(clauseRaw){
+  const clause = clauseRaw.trim();
+  let m = clause.match(CHAIN_RE);
+  if(m){
+    const lo = parseFloat(m[1]), c1 = cmpOp(m[2]), varName = m[3], c2 = cmpOp(m[4]), hi = parseFloat(m[5]);
+    return (x,y)=>{ const v = varName === 'x' ? x : y; return c1(lo,v) && c2(v,hi); };
+  }
+  m = clause.match(SIMPLE1_RE);
+  if(m){
+    const varName = m[1], c = cmpOp(m[2]), num = parseFloat(m[3]);
+    return (x,y)=>{ const v = varName === 'x' ? x : y; return c(v, num); };
+  }
+  m = clause.match(SIMPLE2_RE);
+  if(m){
+    const num = parseFloat(m[1]), c = cmpOp(m[2]), varName = m[3];
+    return (x,y)=>{ const v = varName === 'x' ? x : y; return c(num, v); };
+  }
+  throw new Error("정의역 조건을 이해할 수 없습니다: " + clause);
+}
+
+function parseDomainString(domStr){
+  const clauses = domStr.split(',').map(s=>s.trim()).filter(s=>s.length>0);
+  if(clauses.length === 0) return () => true;
+  const preds = clauses.map(parseDomainClause);
+  return function(x,y){
+    for(let i=0;i<preds.length;i++){ if(!preds[i](x,y)) return false; }
+    return true;
+  };
+}
+
+/* =========================================================
+   5. EQUATION CLASSIFIER
+   Parses a raw string (with optional trailing {domain}) into a
+   plottable descriptor.
+   ========================================================= */
+function buildPlottable(raw){
+  let s = raw.trim();
+  if(s === '') return null;
+
+  let domainFn = () => true;
+  const braceMatch = s.match(/\{([^}]*)\}\s*$/);
+  if(braceMatch){
+    domainFn = parseDomainString(braceMatch[1]);
+    s = s.slice(0, braceMatch.index).trim();
+  }
+  if(s === '') throw new Error("식이 비어 있습니다");
+
+  if(s.includes('=')){
+    const idx = s.indexOf('=');
+    const leftStr = s.slice(0, idx).trim();
+    const rightStr = s.slice(idx+1).trim();
+    if(rightStr.includes('=')) throw new Error("등호는 하나만 사용할 수 있습니다");
+
+    const leftAst = parseMathString(leftStr === '' ? '0' : leftStr);
+    const rightAst = parseMathString(rightStr === '' ? '0' : rightStr);
+
+    if(leftStr === 'y'){
+      const f = compileToFn(rightAst);
+      return {kind:'explicit-y', fn:(x)=>{ const yy=f(x,0); return domainFn(x,yy) ? yy : NaN; }};
+    }
+    if(rightStr === 'y'){
+      const f = compileToFn(leftAst);
+      return {kind:'explicit-y', fn:(x)=>{ const yy=f(x,0); return domainFn(x,yy) ? yy : NaN; }};
+    }
+    if(leftStr === 'x'){
+      const f = compileToFn(rightAst);
+      return {kind:'explicit-x', fn:(y)=>{ const xx=f(0,y); return domainFn(xx,y) ? xx : NaN; }};
+    }
+    if(rightStr === 'x'){
+      const f = compileToFn(leftAst);
+      return {kind:'explicit-x', fn:(y)=>{ const xx=f(0,y); return domainFn(xx,y) ? xx : NaN; }};
+    }
+    const fl = compileToFn(leftAst);
+    const fr = compileToFn(rightAst);
+    return {kind:'implicit', fn:(x,y)=> domainFn(x,y) ? (fl(x,y) - fr(x,y)) : NaN};
+  }
+
+  // no "=" -> treat as y = expr(x)
+  const ast = parseMathString(s);
+  const f = compileToFn(ast);
+  return {kind:'explicit-y', fn:(x)=>{ const yy=f(x,0); return domainFn(x,yy) ? yy : NaN; }};
+}
+
+/* =========================================================
+   6. VIEW / TRANSFORM
+   ========================================================= */
+const canvas = document.getElementById('graph-canvas');
+const ctx = canvas.getContext('2d');
+const wrap = document.getElementById('canvas-wrap');
+
+let DPR = Math.max(1, window.devicePixelRatio || 1);
+let W = 0, H = 0; // CSS pixels
+
+const view = {
+  cx: 0, cy: 0,      // math coords at center of canvas
+  scale: 60           // pixels per math unit
+};
+
+function resizeCanvas(){
+  DPR = Math.max(1, window.devicePixelRatio || 1);
+  W = wrap.clientWidth;
+  H = wrap.clientHeight;
+  canvas.width = Math.floor(W * DPR);
+  canvas.height = Math.floor(H * DPR);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  render();
+}
+
+function mathToScreen(mx, my){
+  return [ W/2 + (mx - view.cx) * view.scale, H/2 - (my - view.cy) * view.scale ];
+}
+function screenToMath(sx, sy){
+  return [ (sx - W/2) / view.scale + view.cx, -(sy - H/2) / view.scale + view.cy ];
+}
+
+/* =========================================================
+   7. NICE NUMBER GRID STEP
+   ========================================================= */
+function niceStep(rawStep){
+  const exp = Math.floor(Math.log10(rawStep));
+  const base = Math.pow(10, exp);
+  const frac = rawStep / base;
+  let niceFrac;
+  if(frac < 1.5) niceFrac = 1;
+  else if(frac < 3.5) niceFrac = 2;
+  else if(frac < 7.5) niceFrac = 5;
+  else niceFrac = 10;
+  return niceFrac * base;
+}
+
+function formatLabel(v, step){
+  if(Math.abs(v) < step/1000) v = 0;
+  const decimals = Math.max(0, -Math.floor(Math.log10(step)) + 1);
+  let s = v.toFixed(Math.min(decimals, 6));
+  s = s.replace(/\.?0+$/,'');
+  if(s === '-0') s = '0';
+  return s;
+}
+
+/* =========================================================
+   8. DRAWING: GRID + AXES
+   ========================================================= */
+function drawGrid(){
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--canvas-bg').trim();
+  ctx.fillRect(0,0,W,H);
+
+  const targetPx = 70;
+  const rawStep = targetPx / view.scale;
+  const minor = niceStep(rawStep);
+  const major = minor * 5;
+
+  const [xMinM] = screenToMath(0,0);
+  const [xMaxM] = screenToMath(W,0);
+  const [,yMaxM] = screenToMath(0,0);
+  const [,yMinM] = screenToMath(0,H);
+
+  ctx.lineWidth = 1;
+
+  // minor grid vertical
+  ctx.strokeStyle = 'rgba(207,232,255,0.07)';
+  ctx.beginPath();
+  let startX = Math.floor(xMinM / minor) * minor;
+  for(let v = startX; v <= xMaxM; v += minor){
+    const [sx] = mathToScreen(v, 0);
+    ctx.moveTo(Math.round(sx)+0.5, 0);
+    ctx.lineTo(Math.round(sx)+0.5, H);
+  }
+  let startY = Math.floor(yMinM / minor) * minor;
+  for(let v = startY; v <= yMaxM; v += minor){
+    const [,sy] = mathToScreen(0, v);
+    ctx.moveTo(0, Math.round(sy)+0.5);
+    ctx.lineTo(W, Math.round(sy)+0.5);
+  }
+  ctx.stroke();
+
+  // major grid + labels
+  ctx.strokeStyle = 'rgba(207,232,255,0.16)';
+  ctx.fillStyle = 'rgba(207,232,255,0.55)';
+  ctx.font = '10.5px SF Mono, Menlo, Consolas, monospace';
+  ctx.beginPath();
+  let startXM = Math.ceil(xMinM / major) * major;
+  for(let v = startXM; v <= xMaxM; v += major){
+    if(Math.abs(v) < major/1000) continue;
+    const [sx] = mathToScreen(v, 0);
+    ctx.moveTo(Math.round(sx)+0.5, 0);
+    ctx.lineTo(Math.round(sx)+0.5, H);
+  }
+  let startYM = Math.ceil(yMinM / major) * major;
+  for(let v = startYM; v <= yMaxM; v += major){
+    if(Math.abs(v) < major/1000) continue;
+    const [,sy] = mathToScreen(0, v);
+    ctx.moveTo(0, Math.round(sy)+0.5);
+    ctx.lineTo(W, Math.round(sy)+0.5);
+  }
+  ctx.stroke();
+
+  // axis labels
+  const [zx, zy] = mathToScreen(0,0);
+  const axisOnScreenX = zx >= 0 && zx <= W;
+  const axisOnScreenY = zy >= 0 && zy <= H;
+  const labelY = axisOnScreenY ? Math.min(Math.max(zy + 14, 14), H-6) : 14;
+  for(let v = startXM; v <= xMaxM; v += major){
+    if(Math.abs(v) < major/1000) continue;
+    const [sx] = mathToScreen(v, 0);
+    ctx.fillText(formatLabel(v, major), sx + 3, labelY);
+  }
+  const labelX = axisOnScreenX ? Math.min(Math.max(zx + 5, 3), W-30) : 3;
+  for(let v = startYM; v <= yMaxM; v += major){
+    if(Math.abs(v) < major/1000) continue;
+    const [,sy] = mathToScreen(0, v);
+    ctx.fillText(formatLabel(v, major), labelX, sy - 3);
+  }
+
+  // axes
+  ctx.strokeStyle = '#CFE8FF';
+  ctx.globalAlpha = 0.85;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  if(axisOnScreenY){ ctx.moveTo(0, Math.round(zy)+0.5); ctx.lineTo(W, Math.round(zy)+0.5); }
+  if(axisOnScreenX){ ctx.moveTo(Math.round(zx)+0.5, 0); ctx.lineTo(Math.round(zx)+0.5, H); }
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // origin label
+  if(axisOnScreenX && axisOnScreenY){
+    ctx.fillStyle = 'rgba(207,232,255,0.55)';
+    ctx.fillText('0', zx + 4, zy + 14);
+  }
+}
+
+/* =========================================================
+   9. DRAWING: EXPLICIT CURVES  (with sample caching for hover snap)
+   ========================================================= */
+function drawExplicitY(fn, color){
+  const samples = new Array(Math.ceil(W)+1).fill(null);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  let drawing = false;
+  let prevSY = null;
+  for(let sx = 0; sx <= W; sx++){
+    const [mx] = screenToMath(sx, 0);
+    const my = fn(mx);
+    if(!isFinite(my)){ drawing = false; prevSY = null; continue; }
+    const [,sy] = mathToScreen(mx, my);
+    samples[sx] = sy;
+    if(sy < -H*4 || sy > H*5){ drawing = false; prevSY = null; continue; }
+    if(!drawing){
+      ctx.moveTo(sx, sy);
+      drawing = true;
+    } else {
+      if(prevSY !== null && Math.abs(sy - prevSY) > H * 1.6){
+        ctx.moveTo(sx, sy);
+      } else {
+        ctx.lineTo(sx, sy);
+      }
+    }
+    prevSY = sy;
+  }
+  ctx.stroke();
+  return {type:'y', samples};
+}
+
+function drawExplicitX(fn, color){
+  const samples = new Array(Math.ceil(H)+1).fill(null);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  let drawing = false;
+  let prevSX = null;
+  for(let sy = 0; sy <= H; sy++){
+    const [,my] = screenToMath(0, sy);
+    const mx = fn(my);
+    if(!isFinite(mx)){ drawing = false; prevSX = null; continue; }
+    const [sx] = mathToScreen(mx, my);
+    samples[sy] = sx;
+    if(sx < -W*4 || sx > W*5){ drawing = false; prevSX = null; continue; }
+    if(!drawing){
+      ctx.moveTo(sx, sy);
+      drawing = true;
+    } else {
+      if(prevSX !== null && Math.abs(sx - prevSX) > W * 1.6){
+        ctx.moveTo(sx, sy);
+      } else {
+        ctx.lineTo(sx, sy);
+      }
+    }
+    prevSX = sx;
+  }
+  ctx.stroke();
+  return {type:'x', samples};
+}
+
+/* =========================================================
+   10. DRAWING: IMPLICIT CURVES  (marching squares)
+   ========================================================= */
+function drawImplicit(fn, color){
+  const cell = 6; // screen px per cell
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+
+  const cols = Math.ceil(W / cell) + 1;
+  const rows = Math.ceil(H / cell) + 1;
+  const vals = new Float64Array((cols+1) * (rows+1));
+
+  for(let j = 0; j <= rows; j++){
+    const sy = j * cell;
+    const [,my] = screenToMath(0, sy);
+    for(let i = 0; i <= cols; i++){
+      const sx = i * cell;
+      const [mx] = screenToMath(sx, 0);
+      const v = fn(mx, my);
+      vals[j*(cols+1)+i] = isFinite(v) ? v : NaN;
+    }
+  }
+
+  function val(i,j){ return vals[j*(cols+1)+i]; }
+  function lerpEdge(ax,ay,av,bx,by,bv){
+    if(!isFinite(av) || !isFinite(bv)) return null;
+    const denom = (av - bv);
+    if(denom === 0) return [ (ax+bx)/2, (ay+by)/2 ];
+    const t = av / denom;
+    return [ ax + (bx-ax)*t, ay + (by-ay)*t ];
+  }
+
+  for(let j = 0; j < rows; j++){
+    for(let i = 0; i < cols; i++){
+      const x0 = i*cell, x1 = (i+1)*cell;
+      const y0 = j*cell, y1 = (j+1)*cell;
+      const v0 = val(i,j), v1 = val(i+1,j), v2 = val(i+1,j+1), v3 = val(i,j+1);
+      if([v0,v1,v2,v3].some(v=>!isFinite(v))) continue;
+      const s0 = v0 >= 0, s1 = v1 >= 0, s2 = v2 >= 0, s3 = v3 >= 0;
+      if(s0===s1 && s1===s2 && s2===s3) continue; // no crossing
+
+      const pts = [];
+      if(s0 !== s1) pts.push(lerpEdge(x0,y0,v0, x1,y0,v1)); // top
+      if(s1 !== s2) pts.push(lerpEdge(x1,y0,v1, x1,y1,v2)); // right
+      if(s2 !== s3) pts.push(lerpEdge(x1,y1,v2, x0,y1,v3)); // bottom
+      if(s3 !== s0) pts.push(lerpEdge(x0,y1,v3, x0,y0,v0)); // left
+
+      const valid = pts.filter(Boolean);
+      if(valid.length === 2){
+        ctx.moveTo(valid[0][0], valid[0][1]);
+        ctx.lineTo(valid[1][0], valid[1][1]);
+      } else if(valid.length === 4){
+        ctx.moveTo(valid[0][0], valid[0][1]);
+        ctx.lineTo(valid[1][0], valid[1][1]);
+        ctx.moveTo(valid[2][0], valid[2][1]);
+        ctx.lineTo(valid[3][0], valid[3][1]);
+      }
+    }
+  }
+  ctx.stroke();
+  return {type:'implicit'};
+}
+
+/* =========================================================
+   11. STATE + RENDER LOOP
+   ========================================================= */
+const PALETTE = ['#4F8FE8','#F2545B','#2FBF71','#F2A93B','#B26FE0','#3FCFCF','#E85DAE','#9CBF3F'];
+let colorCursor = 0;
+function nextColor(){ const c = PALETTE[colorCursor % PALETTE.length]; colorCursor++; return c; }
+
+let expressions = []; // {id, text, color, visible, plot(cached), renderInfo, error}
+let idCounter = 0;
+let renderQueued = false;
+
+function scheduleRender(){
+  if(renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(()=>{ renderQueued = false; render(); });
+}
+
+function render(){
+  drawGrid();
+  for(const ex of expressions){
+    if(!ex.visible || !ex.plot) { ex.renderInfo = null; continue; }
+    try{
+      if(ex.plot.kind === 'explicit-y'){
+        ex.renderInfo = drawExplicitY(ex.plot.fn, ex.color);
+      } else if(ex.plot.kind === 'explicit-x'){
+        ex.renderInfo = drawExplicitX(ex.plot.fn, ex.color);
+      } else if(ex.plot.kind === 'implicit'){
+        ex.renderInfo = drawImplicit(ex.plot.fn, ex.color);
+      }
+    }catch(e){
+      ex.renderInfo = null;
+    }
+  }
+}
+
+/* =========================================================
+   12. EXPRESSION LIST UI
+   ========================================================= */
+const exprListEl = document.getElementById('expr-list');
+
+function addExpression(text, opts){
+  opts = opts || {};
+  const ex = {
+    id: 'e' + (idCounter++),
+    text: text || '',
+    color: opts.color || nextColor(),
+    visible: true,
+    plot: null,
+    error: null,
+    renderInfo: null
+  };
+  expressions.push(ex);
+  renderExprList();
+  compileExpression(ex);
+  return ex;
+}
+
+function removeExpression(id){
+  expressions = expressions.filter(e => e.id !== id);
+  if(expressions.length === 0) addExpression('');
+  renderExprList();
+  scheduleRender();
+}
+
+function compileExpression(ex){
+  ex.error = null;
+  ex.plot = null;
+  if(ex.text.trim() === ''){ scheduleRender(); return; }
+  try{
+    ex.plot = buildPlottable(ex.text);
+    // sanity check the function actually runs
+    if(ex.plot){
+      if(ex.plot.kind === 'implicit') ex.plot.fn(1,1);
+      else ex.plot.fn(1);
+    }
+  }catch(e){
+    ex.error = e.message || String(e);
+    ex.plot = null;
+  }
+  scheduleRender();
+}
+
+function renderExprList(){
+  exprListEl.innerHTML = '';
+  expressions.forEach((ex, idx) => {
+    const row = document.createElement('div');
+    row.className = 'expr-row' + (ex.error ? ' has-error' : '') + (!ex.visible ? ' hidden-curve' : '');
+    row.dataset.id = ex.id;
+
+    const idxEl = document.createElement('div');
+    idxEl.className = 'expr-index';
+    idxEl.textContent = String(idx+1);
+
+    const dot = document.createElement('div');
+    dot.className = 'color-dot';
+    dot.style.background = ex.color;
+    dot.title = ex.visible ? '클릭하여 숨기기 / 색상 변경은 우클릭' : '클릭하여 표시';
+    dot.addEventListener('click', () => {
+      ex.visible = !ex.visible;
+      renderExprList();
+      scheduleRender();
+    });
+    dot.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      colorCursor = PALETTE.indexOf(ex.color) + 1;
+      ex.color = nextColor();
+      dot.style.background = ex.color;
+      scheduleRender();
+    });
+
+    const input = document.createElement('input');
+    input.className = 'expr-input';
+    input.type = 'text';
+    input.spellcheck = false;
+    input.autocomplete = 'off';
+    input.placeholder = idx === 0 ? 'y = x^2' : '식을 입력하세요...';
+    input.value = ex.text;
+    input.title = ex.error || '';
+    input.addEventListener('input', () => {
+      ex.text = input.value;
+      compileExpression(ex);
+      row.classList.toggle('has-error', !!ex.error);
+      input.title = ex.error || '';
+    });
+    input.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter'){
+        e.preventDefault();
+        const isLast = idx === expressions.length - 1;
+        if(isLast){
+          const newEx = addExpression('');
+          requestAnimationFrame(() => {
+            const el = exprListEl.querySelector(`[data-id="${newEx.id}"] .expr-input`);
+            if(el) el.focus();
+          });
+        } else {
+          const nextEl = exprListEl.querySelectorAll('.expr-input')[idx+1];
+          if(nextEl) nextEl.focus();
+        }
+      } else if(e.key === 'Backspace' && input.value === '' && expressions.length > 1){
+        e.preventDefault();
+        const prevIdx = Math.max(0, idx-1);
+        removeExpression(ex.id);
+        requestAnimationFrame(() => {
+          const el = exprListEl.querySelectorAll('.expr-input')[prevIdx];
+          if(el){ el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+        });
+      }
+    });
+
+    const actions = document.createElement('div');
+    actions.className = 'expr-actions';
+    const delBtn = document.createElement('button');
+    delBtn.className = 'icon-btn';
+    delBtn.innerHTML = '✕';
+    delBtn.title = '삭제';
+    delBtn.addEventListener('click', () => removeExpression(ex.id));
+    actions.appendChild(delBtn);
+
+    row.appendChild(idxEl);
+    row.appendChild(dot);
+    row.appendChild(input);
+    row.appendChild(actions);
+    exprListEl.appendChild(row);
+  });
+}
+
+document.getElementById('add-row').addEventListener('click', () => {
+  const ex = addExpression('');
+  requestAnimationFrame(() => {
+    const el = exprListEl.querySelector(`[data-id="${ex.id}"] .expr-input`);
+    if(el) el.focus();
+  });
+});
+
+/* =========================================================
+   13. PAN / ZOOM / HOVER
+   ========================================================= */
+let dragging = false;
+let dragStart = null;
+let dragStartView = null;
+
+canvas.addEventListener('pointerdown', (e) => {
+  dragging = true;
+  canvas.classList.add('dragging');
+  dragStart = [e.clientX, e.clientY];
+  dragStartView = {cx:view.cx, cy:view.cy};
+  canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left;
+  const sy = e.clientY - rect.top;
+
+  if(dragging){
+    const dx = e.clientX - dragStart[0];
+    const dy = e.clientY - dragStart[1];
+    view.cx = dragStartView.cx - dx / view.scale;
+    view.cy = dragStartView.cy + dy / view.scale;
+    scheduleRender();
+    hideReadout();
+  } else {
+    updateHover(sx, sy);
+  }
+});
+
+canvas.addEventListener('pointerup', (e) => {
+  dragging = false;
+  canvas.classList.remove('dragging');
+  try{ canvas.releasePointerCapture(e.pointerId); }catch(err){}
+});
+canvas.addEventListener('pointerleave', () => {
+  if(!dragging) hideReadout();
+});
+
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const sx = e.clientX - rect.left;
+  const sy = e.clientY - rect.top;
+  const [mxBefore, myBefore] = screenToMath(sx, sy);
+
+  const factor = Math.pow(1.0015, -e.deltaY);
+  view.scale = Math.min(Math.max(view.scale * factor, 4), 400000);
+
+  const [mxAfter, myAfter] = screenToMath(sx, sy);
+  view.cx += mxBefore - mxAfter;
+  view.cy += myBefore - myAfter;
+  scheduleRender();
+  updateHover(sx, sy);
+}, {passive:false});
+
+function zoomBy(factor){
+  const sx = W/2, sy = H/2;
+  const [mxBefore, myBefore] = screenToMath(sx, sy);
+  view.scale = Math.min(Math.max(view.scale * factor, 4), 400000);
+  const [mxAfter, myAfter] = screenToMath(sx, sy);
+  view.cx += mxBefore - mxAfter;
+  view.cy += myBefore - myAfter;
+  scheduleRender();
+}
+document.getElementById('zoom-in').addEventListener('click', () => zoomBy(1.35));
+document.getElementById('zoom-out').addEventListener('click', () => zoomBy(1/1.35));
+document.getElementById('home-btn').addEventListener('click', () => {
+  view.cx = 0; view.cy = 0; view.scale = 60;
+  scheduleRender();
+});
+document.getElementById('reset-btn').addEventListener('click', () => {
+  view.cx = 0; view.cy = 0; view.scale = 60;
+  scheduleRender();
+});
+
+const readoutEl = document.getElementById('coord-readout');
+function hideReadout(){ readoutEl.style.display = 'none'; }
+
+function updateHover(sx, sy){
+  const SNAP = 14;
+  let best = null;
+  let bestDist = SNAP;
+
+  for(const ex of expressions){
+    if(!ex.visible || !ex.renderInfo) continue;
+    const info = ex.renderInfo;
+    if(info.type === 'y'){
+      const col = Math.round(sx);
+      const val = info.samples[col];
+      if(val !== null && val !== undefined){
+        const d = Math.abs(val - sy);
+        if(d < bestDist){ bestDist = d; best = {sx: col, sy: val, color: ex.color}; }
+      }
+    } else if(info.type === 'x'){
+      const row = Math.round(sy);
+      const val = info.samples[row];
+      if(val !== null && val !== undefined){
+        const d = Math.abs(val - sx);
+        if(d < bestDist){ bestDist = d; best = {sx: val, sy: row, color: ex.color}; }
+      }
+    }
+  }
+
+  scheduleRender();
+  requestAnimationFrame(() => {
+    if(best){
+      ctx.beginPath();
+      ctx.arc(best.sx, best.sy, 4.5, 0, Math.PI*2);
+      ctx.fillStyle = best.color;
+      ctx.fill();
+      ctx.strokeStyle = '#0E1B2C';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      const [mx, my] = screenToMath(best.sx, best.sy);
+      showReadout(best.sx, best.sy, mx, my);
+    } else {
+      drawCrosshair(sx, sy);
+      const [mx, my] = screenToMath(sx, sy);
+      showReadout(sx, sy, mx, my);
+    }
+  });
+}
+
+function drawCrosshair(sx, sy){
+  ctx.save();
+  ctx.strokeStyle = 'rgba(207,232,255,0.35)';
+  ctx.setLineDash([3,3]);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(sx, 0); ctx.lineTo(sx, H);
+  ctx.moveTo(0, sy); ctx.lineTo(W, sy);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function showReadout(sx, sy, mx, my){
+  readoutEl.style.display = 'block';
+  readoutEl.style.left = sx + 'px';
+  readoutEl.style.top = sy + 'px';
+  readoutEl.textContent = '(' + roundSig(mx) + ', ' + roundSig(my) + ')';
+}
+function roundSig(v){
+  if(Math.abs(v) < 1e-9) return '0';
+  return parseFloat(v.toPrecision(5)).toString();
+}
+
+/* =========================================================
+   14. IMAGE -> GRAPH  (automatic image-to-equation conversion)
+
+   Pipeline: downscale -> grayscale -> blur -> Sobel edges -> threshold
+   -> thin (Zhang-Suen) -> trace contours -> simplify (Douglas-Peucker)
+   -> classify (ellipse fit for closed blobs, else curvature-based
+   line/curve segmentation, mirroring the "두 점으로 직선 / 4-5점으로
+   고차함수" workflow) -> emit expression strings with {domain} clipping.
+
+   Note on scope: this uses a lightweight Sobel-based edge detector
+   (not full Canny with hysteresis) and a greedy pixel-walk contour
+   tracer instead of a proper boundary-following algorithm, to keep
+   this a single dependency-free file. It works well for clean
+   line-art / logos / high-contrast photos; busy, low-contrast photos
+   will need the sliders turned up or down to get a clean result.
+   ========================================================= */
+const IMG_PROC_MAX = 320;      // internal processing resolution (px, longest side)
+const IMG_MATH_WIDTH = 20;     // generated art spans this many math units wide
+
+function imgFmt(n){
+  if(!isFinite(n)) return '0';
+  if(Math.abs(n) < 1e-9) return '0';
+  let s = n.toFixed(6);
+  s = s.replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'');
+  return s;
+}
+function imgAddTerm(b){ return b < 0 ? ('-' + imgFmt(-b)) : ('+' + imgFmt(b)); }
+
+function imgPerpDist(p, a, b){
+  const dx = b.x-a.x, dy = b.y-a.y;
+  const len = Math.hypot(dx,dy);
+  if(len === 0) return Math.hypot(p.x-a.x, p.y-a.y);
+  return Math.abs((p.x-a.x)*dy - (p.y-a.y)*dx) / len;
+}
+function imgDouglasPeucker(pts, epsilon){
+  if(pts.length < 3) return pts.slice();
+  function rdp(points){
+    let maxD = 0, idx = 0;
+    const a = points[0], b = points[points.length-1];
+    for(let i=1;i<points.length-1;i++){
+      const d = imgPerpDist(points[i], a, b);
+      if(d > maxD){ maxD = d; idx = i; }
+    }
+    if(maxD > epsilon){
+      const left = rdp(points.slice(0, idx+1));
+      const right = rdp(points.slice(idx));
+      return left.slice(0,-1).concat(right);
+    }
+    return [a,b];
+  }
+  return rdp(pts);
+}
+
+function imgSolveLinearSystem(A, b){
+  const n = b.length;
+  const M = A.map((row,i)=> row.slice().concat([b[i]]));
+  for(let col=0; col<n; col++){
+    let maxRow = col;
+    for(let r=col+1;r<n;r++){ if(Math.abs(M[r][col]) > Math.abs(M[maxRow][col])) maxRow = r; }
+    if(Math.abs(M[maxRow][col]) < 1e-12) return null;
+    const tmp = M[col]; M[col] = M[maxRow]; M[maxRow] = tmp;
+    const pivot = M[col][col];
+    for(let c=col;c<=n;c++) M[col][c] /= pivot;
+    for(let r=0;r<n;r++){
+      if(r === col) continue;
+      const factor = M[r][col];
+      if(factor === 0) continue;
+      for(let c=col;c<=n;c++) M[r][c] -= factor * M[col][c];
+    }
+  }
+  return M.map(row => row[n]);
+}
+
+function imgFitEllipse(pts){
+  if(pts.length < 5) return null;
+  const rows = pts.map(p => [p.x*p.x, p.x*p.y, p.y*p.y, p.x, p.y]);
+  const AtA = Array.from({length:5}, () => new Array(5).fill(0));
+  const Atb = new Array(5).fill(0);
+  for(let i=0;i<5;i++){
+    for(let j=0;j<5;j++){
+      let s = 0;
+      for(const row of rows) s += row[i]*row[j];
+      AtA[i][j] = s;
+    }
+    let sb = 0;
+    for(const row of rows) sb += row[i];
+    Atb[i] = sb;
+  }
+  const sol = imgSolveLinearSystem(AtA, Atb);
+  if(!sol) return null;
+  const [A,B,C,D,E] = sol;
+  const F = -1;
+  if([A,B,C,D,E].some(v => !isFinite(v) || Math.abs(v) > 1e5)) return null;
+  const disc = B*B - 4*A*C;
+  if(!(disc < 0)) return null;
+  let cx=0, cy=0;
+  for(const p of pts){ cx+=p.x; cy+=p.y; }
+  cx/=pts.length; cy/=pts.length;
+  let avgR=0;
+  for(const p of pts) avgR += Math.hypot(p.x-cx, p.y-cy);
+  avgR = (avgR/pts.length) || 1;
+  let sum=0;
+  for(const p of pts){
+    const val = A*p.x*p.x + B*p.x*p.y + C*p.y*p.y + D*p.x + E*p.y + F;
+    const gx = 2*A*p.x + B*p.y + D, gy = B*p.x + 2*C*p.y + E;
+    const gmag = Math.hypot(gx,gy) || 1e-9;
+    sum += Math.abs(val)/gmag;
+  }
+  return {A,B,C,D,E,F, relErr: (sum/pts.length) / avgR};
+}
+function imgEllipseExpr(fit){
+  return imgFmt(fit.A)+'x^2'+imgAddTerm(fit.B)+'x*y'+imgAddTerm(fit.C)+'y^2'+
+         imgAddTerm(fit.D)+'x'+imgAddTerm(fit.E)+'y'+imgAddTerm(fit.F)+'=0';
+}
+
+function imgAngleAt(pts, i){
+  const a = pts[i-1], b = pts[i], c = pts[i+1];
+  const v1x=b.x-a.x, v1y=b.y-a.y, v2x=c.x-b.x, v2y=c.y-b.y;
+  return Math.atan2(v1x*v2y - v1y*v2x, v1x*v2x + v1y*v2y);
+}
+function imgSegmentContourPoints(pts, angleThresholdDeg, cornerThresholdDeg, maxCurvePts){
+  const n = pts.length;
+  if(n < 2) return [];
+  const angleThreshold = angleThresholdDeg * Math.PI/180;
+  const cornerThreshold = cornerThresholdDeg * Math.PI/180;
+  const segments = [];
+  let i = 0;
+  while(i < n-1){
+    let j = i+1;
+    if(j >= n-1){ segments.push({type:'line', pts:[pts[i], pts[j]]}); i = j; continue; }
+    const theta = imgAngleAt(pts, j);
+    const abs = Math.abs(theta);
+    if(abs < angleThreshold){
+      // straight run: keep extending while consecutive turns stay near zero
+      let k = j;
+      while(k+1 < n-1 && Math.abs(imgAngleAt(pts, k+1)) < angleThreshold) k++;
+      const endIdx = Math.min(k+1, n-1);
+      segments.push({type:'line', pts:[pts[i], pts[endIdx]]});
+      i = endIdx;
+    } else if(abs >= cornerThreshold){
+      // sharp, isolated turn (e.g. a 90 degree corner) -- this is a single
+      // vertex where two straight edges meet, NOT the start of a curve.
+      // Close the line here and let the next edge start fresh from this
+      // same point, so a rectangle produces 4 clean lines instead of one
+      // curve that wrongly drags points from the next edge into it.
+      segments.push({type:'line', pts:[pts[i], pts[j]]});
+      i = j;
+    } else {
+      // moderate, sustained turning in one direction: a genuine smooth curve
+      const sign = Math.sign(theta);
+      let k = j;
+      const collected = [pts[i], pts[j]];
+      while(collected.length < maxCurvePts && k+1 < n-1){
+        const nextTheta = imgAngleAt(pts, k+1);
+        const nextAbs = Math.abs(nextTheta);
+        if(nextAbs >= cornerThreshold) break; // don't swallow an upcoming sharp corner
+        if(Math.sign(nextTheta) !== sign || nextAbs < angleThreshold*0.4) break;
+        k++;
+        collected.push(pts[k]);
+      }
+      i = k;
+      segments.push({type:'curve', pts: collected});
+    }
+  }
+  return segments;
+}
+
+function imgLineExpr(p1, p2){
+  const dx = p2.x-p1.x, dy = p2.y-p1.y;
+  if(Math.abs(dx) >= Math.abs(dy)){
+    if(Math.abs(dx) < 1e-9) return null;
+    const m = dy/dx, b = p1.y - m*p1.x;
+    const xmin = Math.min(p1.x,p2.x), xmax = Math.max(p1.x,p2.x);
+    return 'y='+imgFmt(m)+'x'+imgAddTerm(b)+' {'+imgFmt(xmin)+'<=x<='+imgFmt(xmax)+'}';
+  } else {
+    if(Math.abs(dy) < 1e-9) return null;
+    const m = dx/dy, b = p1.x - m*p1.y;
+    const ymin = Math.min(p1.y,p2.y), ymax = Math.max(p1.y,p2.y);
+    return 'x='+imgFmt(m)+'y'+imgAddTerm(b)+' {'+imgFmt(ymin)+'<=y<='+imgFmt(ymax)+'}';
+  }
+}
+function imgCurveExpr(ptsMath){
+  const xs = ptsMath.map(p=>p.x), ys = ptsMath.map(p=>p.y);
+  const dxTotal = Math.max(...xs) - Math.min(...xs);
+  const dyTotal = Math.max(...ys) - Math.min(...ys);
+  const axis = dxTotal >= dyTotal ? 'x' : 'y';
+  let nodes = ptsMath.map(p => ({ind: axis==='x'?p.x:p.y, dep: axis==='x'?p.y:p.x}));
+  nodes.sort((a,b)=>a.ind-b.ind);
+  const EPS = 1e-4;
+  const deduped = [];
+  for(const nd of nodes){
+    if(deduped.length && Math.abs(nd.ind - deduped[deduped.length-1].ind) < EPS) continue;
+    deduped.push(nd);
+  }
+  nodes = deduped;
+  if(nodes.length < 2) return null;
+  if(nodes.length === 2){
+    const p1 = axis==='x' ? {x:nodes[0].ind,y:nodes[0].dep} : {x:nodes[0].dep,y:nodes[0].ind};
+    const p2 = axis==='x' ? {x:nodes[1].ind,y:nodes[1].dep} : {x:nodes[1].dep,y:nodes[1].ind};
+    return imgLineExpr(p1,p2);
+  }
+  const terms = [];
+  for(let i=0;i<nodes.length;i++){
+    const xi = nodes[i].ind, yi = nodes[i].dep;
+    const numer = [];
+    let denomVal = 1;
+    for(let j=0;j<nodes.length;j++){
+      if(j===i) continue;
+      const xj = nodes[j].ind;
+      numer.push('('+axis+imgAddTerm(-xj)+')');
+      denomVal *= (xi-xj);
+    }
+    if(Math.abs(denomVal) < 1e-9) return null;
+    terms.push(imgFmt(yi/denomVal)+'*'+numer.join('*'));
+  }
+  const domain = '{'+imgFmt(nodes[0].ind)+'<='+axis+'<='+imgFmt(nodes[nodes.length-1].ind)+'}';
+  return axis==='x' ? ('y='+terms.join('+')+' '+domain) : ('x='+terms.join('+')+' '+domain);
+}
+
+// ---- pixel-level image processing ----
+function imgToGrayscale(rgba, W, H){
+  const g = new Float32Array(W*H);
+  for(let i=0;i<W*H;i++){
+    g[i] = 0.299*rgba[i*4] + 0.587*rgba[i*4+1] + 0.114*rgba[i*4+2];
+  }
+  return g;
+}
+function imgBoxBlur(src, W, H){
+  const out = new Float32Array(W*H);
+  for(let y=0;y<H;y++){
+    for(let x=0;x<W;x++){
+      let sum=0, n=0;
+      for(let dy=-1;dy<=1;dy++){
+        for(let dx=-1;dx<=1;dx++){
+          const nx=x+dx, ny=y+dy;
+          if(nx<0||ny<0||nx>=W||ny>=H) continue;
+          sum += src[ny*W+nx]; n++;
+        }
+      }
+      out[y*W+x] = sum/n;
+    }
+  }
+  return out;
+}
+function imgSobelMagnitude(gray, W, H){
+  const mag = new Float32Array(W*H);
+  const gx = [-1,0,1,-2,0,2,-1,0,1];
+  const gy = [-1,-2,-1,0,0,0,1,2,1];
+  for(let y=1;y<H-1;y++){
+    for(let x=1;x<W-1;x++){
+      let sx=0, sy=0, k=0;
+      for(let dy=-1;dy<=1;dy++){
+        for(let dx=-1;dx<=1;dx++){
+          const v = gray[(y+dy)*W+(x+dx)];
+          sx += v*gx[k]; sy += v*gy[k]; k++;
+        }
+      }
+      mag[y*W+x] = Math.hypot(sx,sy);
+    }
+  }
+  return mag;
+}
+function imgThresholdEdges(mag, W, H, sensitivity){
+  let mean=0;
+  for(let i=0;i<mag.length;i++) mean += mag[i];
+  mean /= mag.length;
+  let variance=0;
+  for(let i=0;i<mag.length;i++) variance += (mag[i]-mean)*(mag[i]-mean);
+  const std = Math.sqrt(variance/mag.length);
+  const k = Math.max(0.3, 3.5 - (sensitivity-1)*0.32);
+  const threshold = mean + k*std;
+  const edge = new Uint8Array(W*H);
+  for(let i=0;i<mag.length;i++) edge[i] = mag[i] > threshold ? 1 : 0;
+  return edge;
+}
+function imgZhangSuenThin(edgeIn, W, H){
+  let img = new Uint8Array(edgeIn);
+  const idx = (x,y) => y*W+x;
+  function get(x,y){ if(x<0||y<0||x>=W||y>=H) return 0; return img[idx(x,y)]; }
+  let changed = true, guard = 0;
+  while(changed && guard < 60){
+    changed = false; guard++;
+    for(const step of [1,2]){
+      const toDelete = [];
+      for(let y=0;y<H;y++){
+        for(let x=0;x<W;x++){
+          if(!get(x,y)) continue;
+          const p2=get(x,y-1), p3=get(x+1,y-1), p4=get(x+1,y), p5=get(x+1,y+1),
+                p6=get(x,y+1), p7=get(x-1,y+1), p8=get(x-1,y), p9=get(x-1,y-1);
+          const nb = [p2,p3,p4,p5,p6,p7,p8,p9];
+          const B = nb.reduce((a,b)=>a+b,0);
+          if(B<2||B>6) continue;
+          let A=0;
+          for(let i=0;i<8;i++){ if(nb[i]===0 && nb[(i+1)%8]===1) A++; }
+          if(A!==1) continue;
+          if(step===1){ if(p2*p4*p6!==0 || p4*p6*p8!==0) continue; }
+          else { if(p2*p4*p8!==0 || p2*p6*p8!==0) continue; }
+          toDelete.push(idx(x,y));
+        }
+      }
+      if(toDelete.length){ changed = true; for(const id of toDelete) img[id]=0; }
+    }
+  }
+  return img;
+}
+
+const IMG_NB8 = [[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]];
+function imgOrderPath(comp, W, H){
+  const idx = (x,y) => y*W+x;
+  const compSet = new Set(comp.map(([x,y]) => idx(x,y)));
+  function degree(x,y){
+    let d=0;
+    for(const [dx,dy] of IMG_NB8){
+      const nx=x+dx, ny=y+dy;
+      if(nx<0||ny<0||nx>=W||ny>=H) continue;
+      if(compSet.has(idx(nx,ny))) d++;
+    }
+    return d;
+  }
+  let start = comp[0];
+  for(const p of comp){ if(degree(p[0],p[1]) === 1){ start = p; break; } }
+  const localVisited = new Set([idx(start[0],start[1])]);
+  const path = [start];
+  let current = start, prevDir = null;
+  for(let iter=0; iter<comp.length+5; iter++){
+    const [cx,cy] = current;
+    const candidates = [];
+    for(const [dx,dy] of IMG_NB8){
+      const nx=cx+dx, ny=cy+dy;
+      if(nx<0||ny<0||nx>=W||ny>=H) continue;
+      const id = idx(nx,ny);
+      if(compSet.has(id) && !localVisited.has(id)) candidates.push([nx,ny,dx,dy]);
+    }
+    if(candidates.length === 0) break;
+    let chosen;
+    if(candidates.length === 1 || !prevDir){ chosen = candidates[0]; }
+    else {
+      let best=null, bestScore=-Infinity;
+      for(const c of candidates){
+        const dot = c[2]*prevDir[0] + c[3]*prevDir[1];
+        if(dot > bestScore){ bestScore = dot; best = c; }
+      }
+      chosen = best;
+    }
+    localVisited.add(idx(chosen[0],chosen[1]));
+    path.push([chosen[0],chosen[1]]);
+    prevDir = [chosen[2],chosen[3]];
+    current = [chosen[0],chosen[1]];
+  }
+  const last = path[path.length-1];
+  const distToStart = Math.hypot(last[0]-start[0], last[1]-start[1]);
+  const closed = path.length > 10 && distToStart <= 2.5 && degree(start[0],start[1]) >= 2;
+  return {path: path.map(([x,y])=>({x,y})), closed};
+}
+function imgTraceContours(edge, W, H, minLen){
+  const visited = new Uint8Array(W*H);
+  const idx = (x,y) => y*W+x;
+  const comps = [];
+  for(let y=0;y<H;y++){
+    for(let x=0;x<W;x++){
+      const id = idx(x,y);
+      if(edge[id] && !visited[id]){
+        const stack=[[x,y]];
+        visited[id]=1;
+        const comp=[];
+        while(stack.length){
+          const [cx,cy]=stack.pop();
+          comp.push([cx,cy]);
+          for(const [dx,dy] of IMG_NB8){
+            const nx=cx+dx, ny=cy+dy;
+            if(nx<0||ny<0||nx>=W||ny>=H) continue;
+            const nid=idx(nx,ny);
+            if(edge[nid] && !visited[nid]){ visited[nid]=1; stack.push([nx,ny]); }
+          }
+        }
+        if(comp.length >= minLen) comps.push(comp);
+      }
+    }
+  }
+  return comps.map(comp => ({comp, order: imgOrderPath(comp, W, H)}));
+}
+
+function hexColor(r,g,b){
+  const h = n => Math.max(0,Math.min(255,Math.round(n))).toString(16).padStart(2,'0');
+  return '#'+h(r)+h(g)+h(b);
+}
+
+// ---- main orchestration ----
+function generateGraphsFromImage(img, opts){
+  const detail = opts.detail;          // 1..10, higher = more detail (smaller epsilon)
+  const sensitivity = opts.sensitivity;// 1..10, higher = more edges detected
+  const maxPieces = opts.maxPieces;
+  const useColor = opts.useColor;
+
+  const scaleFactor = Math.min(1, IMG_PROC_MAX / Math.max(img.naturalWidth, img.naturalHeight));
+  const W = Math.max(20, Math.round(img.naturalWidth * scaleFactor));
+  const H = Math.max(20, Math.round(img.naturalHeight * scaleFactor));
+
+  const off = document.createElement('canvas');
+  off.width = W; off.height = H;
+  const octx = off.getContext('2d');
+  octx.drawImage(img, 0, 0, W, H);
+  const imgData = octx.getImageData(0, 0, W, H);
+  const rgba = imgData.data;
+
+  const gray = imgToGrayscale(rgba, W, H);
+  const blurred = imgBoxBlur(gray, W, H); // single light pass: denoise without smearing thin, closely-spaced strokes
+  const mag = imgSobelMagnitude(blurred, W, H);
+  const edge = imgThresholdEdges(mag, W, H, sensitivity);
+  const thin = imgZhangSuenThin(edge, W, H);
+  const rawContours = imgTraceContours(thin, W, H, 5);
+
+  // biggest / longest contours first (visually most important)
+  rawContours.sort((a,b) => b.order.path.length - a.order.path.length);
+
+  const mathScale = W / IMG_MATH_WIDTH;
+  function pixToMath(p){ return {x:(p.x - W/2)/mathScale, y:(H/2 - p.y)/mathScale}; }
+
+  const epsPx = Math.max(1.3, 3.2 - (detail-1) * 0.26); // floor avoids re-reading pixel staircase noise as real curvature
+  const results = [];
+
+  for(const c of rawContours){
+    if(results.length >= maxPieces) break;
+    const mathPts = c.order.path.map(pixToMath);
+    if(mathPts.length < 2) continue;
+
+    let color = null;
+    if(useColor){
+      let rs=0,gs=0,bs=0,n=0;
+      const stepN = Math.max(1, Math.floor(c.comp.length/25));
+      for(let i=0;i<c.comp.length;i+=stepN){
+        const [px,py] = c.comp[i];
+        const pi = (py*W+px)*4;
+        rs+=rgba[pi]; gs+=rgba[pi+1]; bs+=rgba[pi+2]; n++;
+      }
+      color = hexColor(rs/n, gs/n, bs/n);
+    }
+
+    const simplified = imgDouglasPeucker(mathPts, epsPx/mathScale);
+    if(simplified.length < 2) continue;
+
+    if(c.order.closed && simplified.length >= 5){
+      const N = Math.min(30, mathPts.length);
+      const sample = [];
+      for(let i=0;i<N;i++) sample.push(mathPts[Math.floor(i*mathPts.length/N)]);
+      const fit = imgFitEllipse(sample);
+      if(fit && fit.relErr < 0.06){
+        results.push({expr: imgEllipseExpr(fit), color});
+        continue;
+      }
+    }
+
+    const closedPts = c.order.closed ? simplified.concat([simplified[0]]) : simplified;
+    const angleThreshold = Math.max(7, 12 - (detail-1)*0.5); // more detail -> a bit more sensitive to curvature
+    const segs = imgSegmentContourPoints(closedPts, angleThreshold, 45, 4);
+    for(const s of segs){
+      if(results.length >= maxPieces) break;
+      let expr;
+      if(s.type === 'line'){
+        expr = imgLineExpr(s.pts[0], s.pts[s.pts.length-1]);
+      } else {
+        expr = imgCurveExpr(s.pts);
+        // Lagrange interpolation can be ill-conditioned when the sampled
+        // points are unevenly spaced (common with pixel-level jaggies on
+        // thin strokes) -- this can make the polynomial swing far outside
+        // the source shape even though it's technically domain-clipped
+        // ("Runge's phenomenon"). Detect that and fall back to a plain
+        // line between the segment's endpoints rather than ship a curve
+        // that shoots off across the whole canvas.
+        if(expr && !imgCurveIsSafe(expr, s.pts)){
+          expr = imgLineExpr(s.pts[0], s.pts[s.pts.length-1]);
+        }
+      }
+      if(expr) results.push({expr, color});
+    }
+  }
+  return results;
+}
+
+function imgCurveIsSafe(exprStr, pts){
+  let plot;
+  try{ plot = buildPlottable(exprStr); }catch(e){ return false; }
+  if(!plot) return false;
+  const xs = pts.map(p=>p.x), ys = pts.map(p=>p.y);
+  const xMin=Math.min(...xs), xMax=Math.max(...xs);
+  const yMin=Math.min(...ys), yMax=Math.max(...ys);
+  const xRange = Math.max(xMax-xMin, 0.25), yRange = Math.max(yMax-yMin, 0.25);
+  let lo, hi, allowedLo, allowedHi, isYofX;
+  if(plot.kind === 'explicit-y'){
+    lo = xMin; hi = xMax; isYofX = true;
+    allowedLo = yMin - yRange*0.7 - 0.3; allowedHi = yMax + yRange*0.7 + 0.3;
+  } else if(plot.kind === 'explicit-x'){
+    lo = yMin; hi = yMax; isYofX = false;
+    allowedLo = xMin - xRange*0.7 - 0.3; allowedHi = xMax + xRange*0.7 + 0.3;
+  } else {
+    return true;
+  }
+  const STEPS = 20;
+  for(let i=0;i<=STEPS;i++){
+    const t = lo + (hi-lo)*i/STEPS;
+    const v = plot.fn(t);
+    if(!isFinite(v)) continue;
+    if(v < allowedLo || v > allowedHi) return false;
+  }
+  return true;
+}
+
+/* =========================================================
+   14b. IMAGE PANEL UI WIRING
+   ========================================================= */
+const imageInput = document.getElementById('image-input');
+const imagePickBtn = document.getElementById('image-pick-btn');
+const imagePreviewWrap = document.getElementById('image-preview-wrap');
+const imagePreview = document.getElementById('image-preview');
+const imageControls = document.getElementById('image-controls');
+const detailSlider = document.getElementById('detail-slider');
+const edgeSlider = document.getElementById('edge-slider');
+const maxPiecesSlider = document.getElementById('maxpieces-slider');
+const detailVal = document.getElementById('detail-val');
+const edgeVal = document.getElementById('edge-val');
+const maxpiecesVal = document.getElementById('maxpieces-val');
+const useColorCheckbox = document.getElementById('use-color-checkbox');
+const generateBtn = document.getElementById('generate-btn');
+const genStatus = document.getElementById('gen-status');
+
+let loadedImage = null;
+
+function syncSliderLabels(){
+  detailVal.textContent = detailSlider.value;
+  edgeVal.textContent = edgeSlider.value;
+  maxpiecesVal.textContent = maxPiecesSlider.value;
+}
+[detailSlider, edgeSlider, maxPiecesSlider].forEach(el => el.addEventListener('input', syncSliderLabels));
+syncSliderLabels();
+
+imagePickBtn.addEventListener('click', () => imageInput.click());
+imageInput.addEventListener('change', () => {
+  const file = imageInput.files && imageInput.files[0];
+  if(!file) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    loadedImage = img;
+    imagePreview.src = url;
+    imagePreviewWrap.style.display = 'flex';
+    imageControls.style.display = 'flex';
+    genStatus.textContent = '';
+  };
+  img.src = url;
+});
+
+generateBtn.addEventListener('click', () => {
+  if(!loadedImage) return;
+  genStatus.textContent = '처리 중... 잠시만 기다려주세요';
+  generateBtn.disabled = true;
+  setTimeout(() => {
+    try{
+      const results = generateGraphsFromImage(loadedImage, {
+        detail: parseInt(detailSlider.value, 10),
+        sensitivity: parseInt(edgeSlider.value, 10),
+        maxPieces: parseInt(maxPiecesSlider.value, 10),
+        useColor: useColorCheckbox.checked
+      });
+      if(results.length === 0){
+        genStatus.textContent = '윤곽선을 찾지 못했습니다. 윤곽선 민감도를 높여보세요.';
+      } else {
+        expressions = [];
+        colorCursor = 0;
+        for(const r of results){
+          addExpression(r.expr, {color: r.color || nextColor()});
+        }
+        genStatus.textContent = '그래프 ' + results.length + '개 생성 완료';
+      }
+    } catch(e){
+      genStatus.textContent = '오류: ' + (e.message || String(e));
+    } finally {
+      generateBtn.disabled = false;
+    }
+  }, 30);
+});
+
+/* =========================================================
+   15. DOWNLOAD
+   ========================================================= */
+document.getElementById('download-btn').addEventListener('click', () => {
+  hideReadout();
+  render();
+  canvas.toBlob((blob) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'graph.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }, 'image/png');
+});
+
+/* =========================================================
+   16. INIT
+   ========================================================= */
+window.addEventListener('resize', resizeCanvas);
+
+addExpression('y=x^2/4 {-4<=x<=4}', {color: nextColor()});
+addExpression('x^2+y^2=16', {color: nextColor()});
+addExpression('');
+
+resizeCanvas();
+
+})();
+</script>
+</body>
+</html>
