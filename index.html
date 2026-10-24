@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>내 앱 모음</title>
+<meta name="theme-color" content="#0f0e1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="내 앱 모음">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#0f0e1a; --card:#1b1930; --card2:#24213f; --line:#2f2b52;
+    --text:#ece9ff; --muted:#9a94c4; --accent:#a78bfa;
+    --safe-t:env(safe-area-inset-top); --safe-b:env(safe-area-inset-bottom);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif}
+  header{position:sticky;top:0;z-index:2;background:var(--bg);
+    padding:calc(var(--safe-t) + 18px) 16px 12px}
+  h1{margin:0 0 12px;font-size:26px;letter-spacing:-.5px}
+  .row{display:flex;gap:8px}
+  input{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);color:var(--text);
+    border-radius:12px;padding:12px 14px;font-size:16px;outline:none}
+  input:focus{border-color:var(--accent)}
+  .iconbtn{background:var(--card);border:1px solid var(--line);color:var(--text);
+    border-radius:12px;width:46px;font-size:18px;cursor:pointer}
+  main{padding:4px 16px calc(var(--safe-b) + 24px)}
+  .meta{color:var(--muted);font-size:13px;margin:4px 2px 12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;
+    cursor:pointer;text-align:left;color:inherit;font:inherit;display:flex;flex-direction:column;gap:10px;
+    transition:transform .12s, background .12s}
+  .card:active{transform:scale(.97);background:var(--card2)}
+  .badge{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;
+    font-weight:700;font-size:20px;color:#0f0e1a}
+  .card b{font-size:15px;line-height:1.3;word-break:keep-all}
+  .card small{color:var(--muted);font-size:12px;line-height:1.4;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .empty{color:var(--muted);text-align:center;padding:48px 0;line-height:1.7}
+
+  /* 실행 화면 */
+  #viewer{position:fixed;inset:0;z-index:10;background:#fff;display:none;flex-direction:column}
+  #viewer.open{display:flex}
+  .bar{display:flex;align-items:center;gap:6px;background:var(--bg);color:var(--text);
+    padding:calc(var(--safe-t) + 6px) 8px 6px}
+  .bar button{background:none;border:0;color:var(--text);font-size:15px;padding:8px 10px;cursor:pointer;border-radius:10px}
+  .bar button:active{background:var(--card)}
+  .bar .t{flex:1;min-width:0;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+  iframe{flex:1;width:100%;border:0;background:#fff}
+</style>
+</head>
+<body>
+<header>
+  <h1>내 앱 모음</h1>
+  <div class="row">
+    <input id="q" type="search" placeholder="프로그램 검색" autocomplete="off">
+    <button class="iconbtn" id="refresh" title="새로고침">↻</button>
+  </div>
+</header>
+<main>
+  <div class="meta" id="meta"></div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<div id="viewer">
+  <div class="bar">
+    <button id="back">‹ 목록</button>
+    <div class="t" id="vtitle"></div>
+    <button id="reload" title="다시 실행">↻</button>
+  </div>
+  <iframe id="frame" allow="fullscreen; clipboard-read; clipboard-write; camera; microphone; geolocation; accelerometer; gyroscope; autoplay"></iframe>
+</div>
+
+<script>
+const palette = ["#a78bfa","#60a5fa","#34d399","#fbbf24","#f472b6","#fb923c","#22d3ee","#a3e635"];
+const colorOf = s => palette[[...s].reduce((a,c)=>a+c.charCodeAt(0),0) % palette.length];
+const esc = s => s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let apps = [];
+const $ = id => document.getElementById(id);
+
+async function load(){
+  $("meta").textContent = "불러오는 중…";
+  try{
+    const r = await fetch("apps.json?t=" + Date.now(), {cache:"no-store"});
+    if(!r.ok) throw new Error(r.status);
+    const data = await r.json();
+    apps = data.apps || [];
+    const when = data.builtAt ? new Date(data.builtAt).toLocaleString("ko-KR",{dateStyle:"short",timeStyle:"short"}) : "";
+    $("meta").textContent = `${apps.length}개 · 마지막 업데이트 ${when}`;
+  }catch(e){
+    apps = [];
+    $("meta").textContent = "목록을 불러오지 못했어요. ↻를 눌러 다시 시도하세요.";
+  }
+  render();
+  route();
+}
+
+function render(){
+  const q = $("q").value.trim().toLowerCase();
+  const list = apps.filter(a => !q || (a.title + " " + a.description + " " + a.file).toLowerCase().includes(q));
+  $("grid").innerHTML = list.length ? list.map(a => `
+    <button class="card" data-file="${esc(a.file)}">
+      <span class="badge" style="background:${colorOf(a.file)}">${esc([...a.title][0] || "?")}</span>
+      <b>${esc(a.title)}</b>
+      ${a.description ? `<small>${esc(a.description)}</small>` : ""}
+    </button>`).join("")
+    : `<div class="empty" style="grid-column:1/-1">${apps.length ? "검색 결과가 없어요." : "아직 프로그램이 없어요.<br>apps 폴더에 HTML 파일을 올려 보세요."}</div>`;
+}
+
+// 주소의 #/파일명 으로 실행 상태를 관리 → 휴대폰 '뒤로가기'로 목록 복귀
+function route(){
+  const m = location.hash.match(/^#\/(.+)$/);
+  const file = m ? decodeURIComponent(m[1]) : null;
+  const app = file && apps.find(a => a.file === file);
+  if(app){
+    $("vtitle").textContent = app.title;
+    const src = "apps/" + encodeURIComponent(app.file);
+    if(current !== src) mountFrame(src);
+    $("viewer").classList.add("open");
+    document.title = app.title;
+  }else{
+    $("viewer").classList.remove("open");
+    mountFrame(null);
+    document.title = "내 앱 모음";
+  }
+}
+
+// iframe의 src를 바꾸면 '뒤로가기' 기록이 꼬이므로 매번 새로 만들어 끼웁니다
+let current = null;
+function mountFrame(src){
+  current = src;
+  const old = $("frame");
+  const f = document.createElement("iframe");
+  f.id = "frame";
+  f.setAttribute("allow", old.getAttribute("allow"));
+  if(src) f.src = src;
+  old.replaceWith(f);
+}
+
+$("grid").addEventListener("click", e => {
+  const c = e.target.closest(".card"); if(!c) return;
+  location.hash = "#/" + encodeURIComponent(c.dataset.file);
+});
+$("back").onclick = () => history.length > 1 && location.hash ? history.back() : (location.hash = "");
+$("reload").onclick = () => { if(current) mountFrame(current.split("?")[0] + "?t=" + Date.now()); };
+$("refresh").onclick = load;
+$("q").addEventListener("input", render);
+window.addEventListener("hashchange", route);
+// 앱을 다시 열었을 때(백그라운드 → 화면) 목록 자동 갱신
+document.addEventListener("visibilitychange", () => { if(!document.hidden && !location.hash) load(); });
+load();
+</script>
+</body>
+</html>
