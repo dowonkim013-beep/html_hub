@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>몬테카를로 π 시뮬레이션</title>
+<meta name="description" content="정사각형 안에 무작위 점을 찍어 원 안에 들어간 비율로 π를 추정합니다.">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+  html,body{margin:0;height:100%;background:#fff;color:#111;
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+  body{display:flex;flex-direction:column;align-items:center}
+  #wrap{width:100%;max-width:600px;flex:1;display:flex;flex-direction:column}
+  #stage{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:8px}
+  canvas{display:block;touch-action:none;border:2px solid #000;cursor:crosshair}
+  .panel{background:#f0f0f0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+    display:flex;align-items:center;gap:12px}
+  .stats{flex:1;font-size:15px;line-height:1.6}
+  .stats b{font-variant-numeric:tabular-nums}
+  .pi{font-size:20px}
+  .ctrl{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .btns{display:flex;gap:6px}
+  button{border:0;border-radius:10px;width:44px;height:44px;font-size:22px;font-weight:600;color:#111}
+  .plus{background:#c8c8ff}.minus{background:#ffc8c8}
+  .reset{width:auto;height:32px;padding:0 12px;font-size:13px;background:#ddd}
+  .ppc{font-size:13px;font-variant-numeric:tabular-nums}
+  .hint{position:absolute;pointer-events:none;color:#888;font-size:14px}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="stage"><canvas id="c"></canvas></div>
+  <div class="panel">
+    <div class="stats">
+      전체 점: <b id="total">0</b><br>
+      원 안의 점: <b id="inside">0</b><br>
+      <span class="pi">추정 π: <b id="pi">0</b></span>
+    </div>
+    <div class="ctrl">
+      <div class="btns">
+        <button class="plus" id="plus">+</button>
+        <button class="minus" id="minus">−</button>
+      </div>
+      <div class="ppc"><span id="ppc">1</span>개씩 / 프레임</div>
+      <button class="reset" id="reset">초기화</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// 원본(pygame)과 같은 구조: 600×600 정사각형 영역, 반지름 300 원
+const S = 600, R = S / 2, C = S / 2;
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
+
+let total = 0, inside = 0, perClick = 1, pressing = false;
+
+// 화면 크기에 맞춰 정사각형 캔버스 크기 조정 (내부 좌표는 항상 600×600)
+const layer = document.createElement("canvas");   // 점들을 누적해 그려두는 숨은 캔버스
+layer.width = layer.height = S;
+const lctx = layer.getContext("2d");
+
+function resize(){
+  const st = $("stage");
+  const size = Math.floor(Math.min(st.clientWidth - 16, st.clientHeight - 16));
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.width = canvas.style.height = size + "px";
+  canvas.width = canvas.height = Math.round(size * dpr);
+  draw();
+}
+
+function draw(){
+  const k = canvas.width / S;
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(layer, 0, 0, canvas.width, canvas.height);
+  ctx.setTransform(k,0,0,k,0,0);
+  ctx.strokeStyle = "#000"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(C, C, R, 0, Math.PI * 2); ctx.stroke();
+}
+
+function addPoints(){
+  for(let i = 0; i < perClick; i++){
+    const x = Math.random() * S, y = Math.random() * S;
+    const inCircle = Math.hypot(x - C, y - C) <= R;
+    total++;
+    if(inCircle) inside++;
+    lctx.fillStyle = inCircle ? "rgb(0,100,255)" : "rgb(255,50,50)";
+    lctx.beginPath(); lctx.arc(Math.trunc(x), Math.trunc(y), 3, 0, Math.PI * 2); lctx.fill();
+  }
+}
+
+function updateStats(){
+  $("total").textContent = total.toLocaleString();
+  $("inside").textContent = inside.toLocaleString();
+  $("pi").textContent = total ? (4 * inside / total).toFixed(6) : "0";
+  $("ppc").textContent = perClick;
+}
+
+// 누르고 있는 동안 매 프레임마다 점 추가 (원본의 mouse.get_pressed 동작)
+function loop(){
+  if(pressing){ addPoints(); draw(); updateStats(); }
+  requestAnimationFrame(loop);
+}
+
+canvas.addEventListener("pointerdown", e => { pressing = true; canvas.setPointerCapture(e.pointerId); });
+const stop = () => pressing = false;
+canvas.addEventListener("pointerup", stop);
+canvas.addEventListener("pointercancel", stop);
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+
+$("plus").onclick = () => { perClick++; updateStats(); };
+$("minus").onclick = () => { if(perClick > 1) perClick--; updateStats(); };
+// 버튼 길게 누르면 빠르게 증감
+for(const [id, d] of [["plus", 1], ["minus", -1]]){
+  let t;
+  $(id).addEventListener("pointerdown", () => {
+    t = setTimeout(function rep(){ perClick = Math.max(1, perClick + d); updateStats(); t = setTimeout(rep, 60); }, 400);
+  });
+  for(const ev of ["pointerup","pointerleave","pointercancel"]) $(id).addEventListener(ev, () => clearTimeout(t));
+}
+$("reset").onclick = () => {
+  total = inside = 0;
+  lctx.clearRect(0, 0, S, S);
+  draw(); updateStats();
+};
+
+window.addEventListener("resize", resize);
+resize(); updateStats(); loop();
+</script>
+</body>
+</html>
