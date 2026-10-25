@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>스틱 듀얼 1v1</title>
+<meta name="description" content="무기 8종 중 하나를 골라 AI 스틱맨과 1:1 대결. 자동 사격, 이동·점프·가드로 싸웁니다.">
+<style>
+  :root{--btn:rgba(20,40,70,.88);--btnOn:rgba(70,140,220,.95);--line:rgba(140,190,235,.55)}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  html,body{margin:0;height:100%;background:#0b1a30;color:#f5f8ff;overflow:hidden;touch-action:none;
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",Arial,sans-serif}
+  body{display:flex;flex-direction:column;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  #stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+  canvas{display:block}
+  #controls{padding:10px 10px 12px}
+  button{font:inherit;color:#f5f8ff;background:var(--btn);border:1px solid var(--line);border-radius:14px;cursor:pointer;touch-action:none}
+  button:active,button.on{background:var(--btnOn)}
+
+  /* 대결 중 조작 버튼 */
+  #pad{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+  .cluster{display:flex;gap:10px}
+  .pbtn{width:74px;height:74px;font-size:28px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+  .pbtn small{font-size:11px;font-weight:600;opacity:.75;margin-top:5px}
+  .mid{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .mini{height:38px;padding:0 12px;font-size:13px;border-radius:10px}
+  .lock{font-size:11px;opacity:.6}
+
+  /* 무기 선택 메뉴 */
+  #menu{display:none;flex-direction:column;gap:8px;max-width:560px;margin:0 auto;width:100%}
+  .weapons{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .weapons button{height:44px;font-size:13px;font-weight:700;border-radius:10px;text-transform:uppercase}
+  .weapons button b{color:#ffdc4b;margin-right:4px}
+  .weapons button.sel{background:#ffdc4b;color:#0a0e14;border-color:#ffdc4b}
+  .weapons button.sel b{color:#0a0e14}
+  .row{display:flex;gap:8px}
+  #start{flex:1;height:50px;font-size:17px;font-weight:800;background:#1e8f5a;border-color:#49dc79}
+  #resetBtn2{height:50px;padding:0 14px;font-size:13px}
+  .hint{text-align:center;font-size:11px;opacity:.55}
+
+  body.menu #pad{display:none}
+  body.menu #menu{display:flex}
+
+  /* 휴대폰 가로 화면: 게임 화면을 꽉 채우고 버튼은 위에 겹쳐 표시 */
+  @media (orientation:landscape) and (max-height:560px){
+    #stage{position:fixed;inset:0}
+    #controls{position:fixed;inset:auto 0 0 0;pointer-events:none;
+      padding:0 calc(env(safe-area-inset-right) + 12px) calc(env(safe-area-inset-bottom) + 10px) calc(env(safe-area-inset-left) + 12px)}
+    #controls button{pointer-events:auto}
+    :root{--btn:rgba(20,40,70,.55);--line:rgba(200,225,255,.4)}
+    .pbtn{width:68px;height:68px}
+    .lock{display:none}
+    #resetBtn{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:calc(env(safe-area-inset-left) + 8px);
+      height:32px;font-size:12px;padding:0 10px}
+    #menu{background:rgba(10,25,45,.82);padding:8px;border-radius:14px;max-width:620px;gap:6px}
+    .weapons button{height:32px;font-size:12px}
+    #start,#resetBtn2{height:36px;font-size:15px}
+    .hint{display:none}
+  }
+</style>
+</head>
+<body class="menu">
+<div id="stage"><canvas id="c"></canvas></div>
+
+<div id="controls">
+  <div id="pad">
+    <div class="cluster">
+      <button class="pbtn" data-hold="left">←<small>이동</small></button>
+      <button class="pbtn" data-hold="right">→<small>이동</small></button>
+    </div>
+    <div class="mid">
+      <span class="lock">무기 고정 · 자동 사격</span>
+      <button class="mini" id="resetBtn">R 선택화면</button>
+    </div>
+    <div class="cluster">
+      <button class="pbtn" data-hold="guard">↓<small>가드</small></button>
+      <button class="pbtn" data-hold="jump">↑<small>점프</small></button>
+    </div>
+  </div>
+
+  <div id="menu">
+    <div class="weapons" id="weapons"></div>
+    <div class="row">
+      <button id="resetBtn2">R 초기화</button>
+      <button id="start">대결 시작</button>
+    </div>
+    <div class="hint">휴대폰을 가로로 돌리면 더 크게 볼 수 있어요</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+// ======================= 상수 (원본 그대로) =======================
+const WIDTH = 1100, HEIGHT = 640, GROUND_Y = 535, GRAVITY = 1650, FRICTION = 0.86,
+      MOVE_ACCEL = 2450, MAX_SPEED = 355, JUMP_SPEED = -720, WALL_PAD = 36;
+const TAU = Math.PI * 2;
+const BG_TOP=[44,119,190], BG_BOTTOM=[16,47,95], FLOOR=[38,63,87], FLOOR_EDGE=[95,150,191],
+      WHITE=[245,248,255], BLACK=[10,14,20], YELLOW=[255,220,75], RED=[235,72,72], GREEN=[73,220,121],
+      BLUE=[73,159,255], ORANGE=[255,138,55], CYAN=[99,227,255], PURPLE=[190,115,255], GRAY=[150,165,180];
+const FONT="bold 22px Arial", SMALL_FONT="bold 16px Arial", BIG_FONT="bold 72px Arial", MID_FONT="bold 36px Arial";
+
+// ======================= 유틸 =======================
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+const length=(x,y)=>Math.hypot(x,y);
+function normalize(x,y){const d=Math.hypot(x,y); return d<=0.0001?[1,0]:[x/d,y/d];}
+const lerp=(a,b,t)=>a+(b-a)*t;
+const uniform=(a,b)=>a+Math.random()*(b-a);
+const randint=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const choice=a=>a[Math.floor(Math.random()*a.length)];
+const angleToVec=a=>[Math.cos(a),Math.sin(a)];
+const ticks=()=>performance.now();
+function rotatedPoints(cx,cy,pts,ang){const c=Math.cos(ang),s=Math.sin(ang);return pts.map(([px,py])=>[cx+px*c-py*s,cy+px*s+py*c]);}
+function healthColor(hp){const t=clamp(hp/100,0,1);return [Math.trunc(lerp(235,65,t)),Math.trunc(lerp(70,225,t)),Math.trunc(lerp(72,108,t))];}
+
+class Rect{
+  constructor(x,y,w,h){this.x=x;this.y=y;this.w=w;this.h=h;}
+  collide(o){return this.w>0&&this.h>0&&o.w>0&&o.h>0&&this.x<o.x+o.w&&o.x<this.x+this.w&&this.y<o.y+o.h&&o.y<this.y+this.h;}
+  move([dx,dy]){return new Rect(this.x+dx,this.y+dy,this.w,this.h);}
+}
+
+// ======================= 그리기 도우미 (pygame.draw 대응) =======================
+const canvas=document.getElementById("c"); const g=canvas.getContext("2d");
+const col=(c,a)=>a===undefined?`rgb(${c[0]},${c[1]},${c[2]})`:`rgba(${c[0]},${c[1]},${c[2]},${a})`;
+function line(c,a,b,w){g.strokeStyle=col(c);g.lineWidth=w;g.lineCap="butt";g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();}
+function circle(c,p,r,w=0){
+  if(r<=0)return; g.beginPath();
+  if(!w){g.fillStyle=col(c);g.arc(p[0],p[1],r,0,TAU);g.fill();}
+  else{g.strokeStyle=col(c);g.lineWidth=w;g.arc(p[0],p[1],Math.max(.5,r-w/2),0,TAU);g.stroke();}
+}
+function rect(c,x,y,w,h,width=0,br=0,alpha){
+  g.beginPath();
+  if(!width){g.fillStyle=col(c,alpha);g.roundRect?g.roundRect(x,y,w,h,br):g.rect(x,y,w,h);g.fill();}
+  else{g.strokeStyle=col(c,alpha);g.lineWidth=width;const i=width/2;g.roundRect?g.roundRect(x+i,y+i,w-width,h-width,Math.max(0,br-i)):g.rect(x+i,y+i,w-width,h-width);g.stroke();}
+}
+function polygon(c,pts){g.fillStyle=col(c);g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill();}
+function ellipseStroke(c,r,w){g.strokeStyle=col(c);g.lineWidth=w;g.beginPath();g.ellipse(r.x+r.w/2,r.y+r.h/2,Math.max(.5,r.w/2-w/2),Math.max(.5,r.h/2-w/2),0,0,TAU);g.stroke();}
+// pygame.draw.arc: 각도가 화면상 반시계 방향 → canvas에서는 부호 반전
+function arc(c,r,start,end,w){g.strokeStyle=col(c);g.lineWidth=w;g.beginPath();g.ellipse(r.x+r.w/2,r.y+r.h/2,Math.max(.5,r.w/2-w/2),Math.max(.5,r.h/2-w/2),0,-end,-start);g.stroke();}
+function drawText(text,font,c,x,y,anchor="topleft"){
+  g.font=font;g.fillStyle=col(c);
+  if(anchor==="center"){g.textAlign="center";g.textBaseline="middle";}
+  else if(anchor==="topright"){g.textAlign="right";g.textBaseline="top";}
+  else{g.textAlign="left";g.textBaseline="top";}
+  g.fillText(String(text),x,y);
+}
+
+// ======================= 무기 =======================
+function Spec(name,cooldown,damage,speed,gravity,color,recoil,knockback,radius,lifetime,preferred_distance){
+  return {name,cooldown,damage,speed,gravity,color,recoil,knockback,radius,lifetime,preferred_distance};
+}
+const WEAPONS={
+  "gun":Spec("gun",1.0,8,850,0,[255,222,76],95,185,5,1.45,330),
+  "bow":Spec("bow",1.45,18,650,520,[180,120,70],65,265,6,2.2,455),
+  "bomb":Spec("bomb",1.75,22,430,900,[70,72,82],120,385,11,2.8,380),
+  "shuriken":Spec("shuriken",0.72,5,730,180,[210,225,240],45,110,8,1.55,250),
+  "sniper":Spec("sniper",2.15,36,1550,0,[124,238,255],265,575,4,0.95,610),
+  "grapple":Spec("grapple",0.85,8,900,80,[160,235,220],18,120,6,1.2,270),
+  "scepter":Spec("scepter",1.0,18,520,0,[198,116,255],60,255,10,2.2,470),
+  "portal gun":Spec("portal gun",1.25,5,620,0,[80,232,255],90,120,9,1.8,390),
+};
+const WEAPON_ORDER=["gun","bow","bomb","shuriken","sniper","grapple","scepter","portal gun"];
+const AI_PERSONALITIES=["rush","kite","trickster","sniper"];
+const SCEPTER_MODES=["red","green","pink"];
+const SCEPTER_COLORS={red:[255,78,52],green:[82,245,126],pink:[255,105,212]};
+
+// ======================= 파티클 / 떠오르는 글자 =======================
+class Particle{
+  constructor(x,y,vx,vy,life,radius,color,gravity=0){Object.assign(this,{x,y,vx,vy,life,max_life:life,radius,color,gravity});}
+  update(dt){this.life-=dt;this.vy+=this.gravity*dt;this.x+=this.vx*dt;this.y+=this.vy*dt;this.vx*=0.985;this.vy*=0.985;}
+  draw(o){
+    if(this.life<=0)return;
+    const a=clamp(this.life/this.max_life,0,1), r=Math.max(1,Math.trunc(this.radius*a));
+    const c=this.color.map((v,i)=>Math.trunc(v*a+BG_TOP[i]*(1-a)));
+    circle(c,[Math.trunc(this.x+o[0]),Math.trunc(this.y+o[1])],r);
+  }
+}
+class FloatingText{
+  constructor(x,y,text,color=WHITE,size="small",life=0.9){Object.assign(this,{x,y,text,color,life,max_life:life,vy:-52});this.font=size==="mid"?MID_FONT:SMALL_FONT;}
+  update(dt){this.life-=dt;this.y+=this.vy*dt;this.vy-=18*dt;}
+  draw(o){
+    if(this.life<=0)return;
+    const a=clamp(this.life/this.max_life,0,1);
+    drawText(this.text,this.font,this.color.map(v=>Math.trunc(v*a+20*(1-a))),Math.trunc(this.x+o[0]),Math.trunc(this.y+o[1]),"center");
+  }
+}
+
+// ======================= 투사체 =======================
+class Projectile{
+  constructor(x,y,vx,vy,owner,kind){
+    Object.assign(this,{x,y,vx,vy,owner,kind});
+    const key=(kind==="scepter_red"||kind==="scepter_pink")?"scepter":kind;
+    this.spec=WEAPONS[key];
+    this.gravity=this.spec.gravity;this.damage=this.spec.damage;this.radius=this.spec.radius;this.life=this.spec.lifetime;
+    if(kind==="scepter_red"){this.damage=26;this.radius=13;this.life=1.15;}
+    else if(kind==="scepter_pink"){this.damage=10;this.radius=11;this.life=0.78;}
+    this.max_life=this.life;
+    this.explosive=kind==="bomb";this.pierce=kind==="sniper";this.triggered=false;
+    this.impact_x=null;this.impact_y=null;this.stuck=false;this.hit_ids=new Set();
+    this.angle=Math.atan2(vy,vx);this.spin=uniform(-10,10);this.dead=false;
+  }
+  rect(){const s=Math.max(8,this.radius*2);return new Rect(Math.trunc(this.x-s/2),Math.trunc(this.y-s/2),s,s);}
+  update(dt){
+    this.life-=dt;this.vy+=this.gravity*dt;this.x+=this.vx*dt;this.y+=this.vy*dt;
+    if(Math.abs(this.vx)+Math.abs(this.vy)>1)this.angle=Math.atan2(this.vy,this.vx);
+    this.spin+=dt*(this.vx>=0?24:-24);
+    if(this.life<=0)this.dead=true;
+    if(this.x<-90||this.x>WIDTH+90||this.y>HEIGHT+100||this.y<-180)this.dead=true;
+    if(this.explosive&&this.y+this.radius>=GROUND_Y){this.y=GROUND_Y-this.radius;this.dead=true;}
+    if(this.kind==="grapple"||this.kind==="portal gun"||this.kind==="scepter_pink"){
+      const hitGround=this.y+this.radius>=GROUND_Y, hitWall=this.x<=WALL_PAD||this.x>=WIDTH-WALL_PAD;
+      if(hitGround||hitWall){
+        this.x=clamp(this.x,WALL_PAD,WIDTH-WALL_PAD);this.y=Math.min(this.y,GROUND_Y-this.radius);
+        this.impact_x=this.x;this.impact_y=this.y;this.stuck=true;this.dead=true;
+      }
+    }
+  }
+  draw(o){
+    const x=Math.trunc(this.x+o[0]),y=Math.trunc(this.y+o[1]);
+    if(this.kind==="gun"){circle(this.spec.color,[x,y],this.radius);circle([255,248,175],[x,y],Math.max(2,this.radius-2));}
+    else if(this.kind==="bow"){
+      const [dx,dy]=angleToVec(this.angle),tail=[x-dx*18,y-dy*18],tip=[x+dx*18,y+dy*18];
+      line([105,65,38],tail,tip,4);
+      polygon([240,236,210],rotatedPoints(tip[0],tip[1],[[0,0],[-9,-5],[-9,5]],this.angle));
+      line([235,235,225],[tail[0]-dy*4,tail[1]+dx*4],tail,2);
+    }else if(this.kind==="bomb"){
+      circle([37,42,52],[x,y],this.radius);circle([92,98,112],[x-3,y-4],Math.max(3,Math.floor(this.radius/3)));
+      const f=[x-7,y-11];line(ORANGE,f,[f[0]-6,f[1]-5],2);
+    }else if(this.kind==="shuriken"){
+      const pts=[];for(let i=0;i<8;i++){const a=this.spin+i*Math.PI/4,r=i%2===0?this.radius+5:3;pts.push([x+Math.cos(a)*r,y+Math.sin(a)*r]);}
+      polygon([215,230,241],pts);circle([80,98,120],[x,y],3);
+    }else if(this.kind==="sniper"){
+      const [dx,dy]=angleToVec(this.angle);line(CYAN,[x-dx*20,y-dy*20],[x+dx*20,y+dy*20],4);circle(WHITE,[x,y],this.radius);
+    }else if(this.kind==="grapple"){
+      const [ox,oy]=this.owner.muzzle_pos();line([130,230,220],[ox+o[0],oy+o[1]],[x,y],3);
+      const [dx,dy]=angleToVec(this.angle);line([190,245,235],[x-dx*13,y-dy*13],[x+dx*8,y+dy*8],4);
+      const l=this.angle+2.35,r=this.angle-2.35;
+      line([190,245,235],[x,y],[x+Math.cos(l)*13,y+Math.sin(l)*13],3);
+      line([190,245,235],[x,y],[x+Math.cos(r)*13,y+Math.sin(r)*13],3);
+    }else if(this.kind==="scepter_red"){
+      const [dx,dy]=angleToVec(this.angle),tail=[x-dx*22,y-dy*22],tip=[x+dx*24,y+dy*24];
+      line([255,66,32],tail,tip,8);line([255,190,72],tail,tip,3);circle([255,95,58],[x,y],this.radius,2);
+    }else if(this.kind==="scepter_pink"){
+      const pulse=0.5+0.5*Math.sin(ticks()*0.018);
+      circle([100,36,130],[x,y],this.radius+7,2);circle([255,105,212],[x,y],this.radius);
+      circle([255,225,252],[x,y],Math.max(3,Math.trunc(this.radius*pulse)));
+      const [dx,dy]=angleToVec(this.angle);line([255,120,235],[x-dx*18,y-dy*18],[x,y],4);
+    }else if(this.kind==="portal gun"){
+      const pulse=0.55+0.45*Math.sin(ticks()*0.024);
+      circle([35,20,90],[x,y],this.radius+7,2);circle(CYAN,[x,y],this.radius+Math.trunc(4*pulse),3);
+      circle([245,120,255],[x,y],Math.max(3,this.radius-2));
+    }
+  }
+}
+
+class Portal{
+  constructor(x,y,owner){this.x=clamp(x,90,WIDTH-90);this.y=Math.min(y,GROUND_Y-6);this.owner=owner;this.life=4.0;this.radius=42;this.used_targets=new Map();this.spin=Math.random()*TAU;}
+  update(dt){
+    this.life-=dt;this.spin+=dt*4.5;
+    for(const [k,v] of [...this.used_targets]){const nv=v-dt;if(nv<=0)this.used_targets.delete(k);else this.used_targets.set(k,nv);}
+  }
+  draw(o){
+    const x=Math.trunc(this.x+o[0]),y=Math.trunc(this.y+o[1]),a=clamp(this.life/4.0,0,1);
+    for(let i=0;i<4;i++){
+      const r=Math.trunc((this.radius-i*7)*(0.75+0.18*Math.sin(this.spin+i)));
+      const c=(i%2===0?CYAN:PURPLE).map(v=>Math.trunc(v*a));
+      const w=r*2,h=Math.trunc(r*1.15);
+      ellipseStroke(c,new Rect(x-w/2,y-h/2,w,h),3);
+    }
+    circle([230,250,255],[x,y],5);
+  }
+}
+
+class Barrier{
+  constructor(x,y,owner,direction){this.x=clamp(x,70,WIDTH-70);this.y=y;this.w=28;this.h=128;this.life=2.45;this.max_life=this.life;this.owner=owner;this.direction=direction;}
+  rect(){return new Rect(Math.trunc(this.x-this.w/2),Math.trunc(this.y-this.h),this.w,this.h);}
+  update(dt){this.life-=dt;}
+  draw(o){
+    const alpha=Math.trunc(150*clamp(this.life/this.max_life,0,1)), r=this.rect().move(o);
+    rect([70,255,130],r.x-17,r.y-14,r.w+34,r.h+28,0,14,Math.max(35,Math.floor(alpha/3))/255);
+    rect([80,245,125],r.x,r.y,r.w,r.h,0,8,alpha/255);
+    rect([215,255,225],r.x,r.y,r.w,r.h,2,8,Math.min(220,alpha+50)/255);
+    for(let i=0;i<5;i++){const y=r.y+14+i*24;line([190,255,210],[r.x+6,y],[r.x+r.w-6,y+10],1);}
+  }
+}
+
+// ======================= 스틱맨 =======================
+class Stickman{
+  constructor(x,y,color,name,is_ai=false){
+    Object.assign(this,{x,y,vx:0,vy:0,color,base_color:color,name,is_ai,hp:100,weapon:"gun",
+      cooldown:uniform(0.05,0.3),dir:is_ai?-1:1,guard:false,dead:false,on_ground:true,flash:0,radius:18,
+      ai_personality:"rush",ai_decision:0,ai_move:0,ai_jump:false,ai_guard:false,ai_evade_timer:0,
+      ai_weapon_switch_timer:uniform(2.0,5.0),death_tilt:0,portal_cooldown:0,stun_timer:0,
+      grapple_x:0,grapple_y:0,grapple_timer:0,scepter_mode:"red",scepter_cycle_timer:2.0});
+  }
+  body_rect(){return new Rect(Math.trunc(this.x-24),Math.trunc(this.y-88),48,88);}
+  center(){return [this.x,this.y-55];}
+  muzzle_pos(){return [this.x+this.dir*29,this.y-60];}
+
+  movement(move,jump,guard,dt){
+    if(this.dead){this.guard=false;this.vx*=0.992;this.vy+=GRAVITY*dt;return;}
+    this.guard=guard;
+    if(this.stun_timer>0)move*=0.25;
+    const sf=this.guard?0.52:1.0;
+    if(move)this.vx+=move*MOVE_ACCEL*sf*dt; else this.vx*=FRICTION**(dt*60);
+    this.vx=clamp(this.vx,-MAX_SPEED*sf,MAX_SPEED*sf);
+    if(jump&&this.on_ground&&!this.guard){this.vy=JUMP_SPEED;this.on_ground=false;}
+  }
+
+  ai_control(game,target,dt){
+    if(this.dead)return [0,false,false];
+    this.ai_decision-=dt;this.ai_weapon_switch_timer-=dt;this.ai_evade_timer=Math.max(0,this.ai_evade_timer-dt);
+    if(this.ai_weapon_switch_timer<=0){
+      const choices=WEAPON_ORDER.slice();
+      if(target.weapon==="sniper")choices.push("sniper","bow");
+      if(target.weapon==="bomb")choices.push("gun","shuriken");
+      this.weapon=choice(choices);this.ai_weapon_switch_timer=uniform(4.0,8.0);
+    }
+    const [tx]=target.center(),[sx]=this.center(),dx=tx-sx,dist=Math.abs(dx);
+    this.dir=dx>0?1:-1;
+    const incoming=this.find_incoming_projectile(game.projectiles);
+    let danger=false;
+    if(incoming){
+      danger=true;
+      if(this.ai_decision<=0||Math.random()<0.08){
+        const r=Math.random();
+        if(r<0.32){this.ai_guard=true;this.ai_move=0;}
+        else if(r<0.52){this.ai_guard=false;this.ai_jump=true;this.ai_move=choice([-1,1]);}
+        else if(r<0.78){this.ai_guard=false;this.ai_move=-this.dir;}
+        else{this.ai_guard=false;this.ai_move=choice([-1,1]);}
+        this.ai_decision=uniform(0.16,0.38);this.ai_evade_timer=uniform(0.18,0.42);
+      }
+    }
+    if(this.ai_evade_timer<=0&&(this.ai_decision<=0||!danger)){
+      let pref=WEAPONS[this.weapon].preferred_distance;
+      if(this.ai_personality==="rush")pref*=0.68;
+      else if(this.ai_personality==="kite")pref*=1.22;
+      else if(this.ai_personality==="trickster")pref*=uniform(0.78,1.16);
+      else if(this.ai_personality==="sniper")pref=Math.max(pref,650);
+      let edge=0; if(this.x<145)edge=1; else if(this.x>WIDTH-145)edge=-1;
+      if(edge)this.ai_move=edge;
+      else if(dist<pref-45)this.ai_move=-this.dir;
+      else if(dist>pref+65)this.ai_move=this.dir;
+      else this.ai_move=choice([-1,0,0,1]);
+      if(this.weapon==="bomb"&&this.cooldown<0.25&&dist<300)this.ai_move=-this.dir;
+      if(this.weapon==="shuriken"&&dist>190)this.ai_move=this.dir;
+      if(this.weapon==="scepter"){
+        if(this.scepter_mode==="red"){
+          if(dist>560)this.ai_move=this.dir; else if(dist<360)this.ai_move=-this.dir;
+          this.ai_guard=false;
+        }else if(this.scepter_mode==="green"){
+          if(incoming||["gun","bow","sniper","scepter"].includes(target.weapon)){this.ai_move=dist>230?0:-this.dir;this.ai_guard=true;}
+          else this.ai_move=dist<300?-this.dir:this.ai_move;
+        }else if(this.scepter_mode==="pink"){
+          if(dist<230)this.ai_move=-this.dir; else if(dist>560)this.ai_move=this.dir;
+        }
+      }
+      if(this.weapon!=="scepter")this.ai_guard=this.cooldown>0.45&&dist<280&&Math.random()<0.38;
+      this.ai_jump=false;
+      if(this.ai_personality==="trickster"&&Math.random()<0.36)this.ai_jump=true;
+      else if(Math.random()<0.08&&dist<360)this.ai_jump=true;
+      this.ai_decision=uniform(0.2,0.55);
+    }
+    return [this.ai_move,this.ai_jump,this.ai_guard];
+  }
+
+  find_incoming_projectile(projectiles){
+    let best=null,bestScore=999999;const [sx,sy]=this.center();
+    for(const p of projectiles){
+      if(p.owner===this||p.dead)continue;
+      const rx=sx-p.x,ry=sy-p.y;
+      if(rx*p.vx+ry*p.vy<=0)continue;
+      const d=length(rx,ry);
+      if(d<185){const s=d-Math.abs(p.vx)*0.035;if(s<bestScore){best=p;bestScore=s;}}
+    }
+    return best;
+  }
+
+  update(dt){
+    if(this.flash>0)this.flash-=dt;
+    if(this.cooldown>0)this.cooldown-=dt;
+    if(this.portal_cooldown>0)this.portal_cooldown-=dt;
+    if(this.stun_timer>0)this.stun_timer-=dt;
+    if(this.weapon==="scepter"&&!this.dead){
+      this.scepter_cycle_timer-=dt;
+      if(this.scepter_cycle_timer<=0){this.scepter_mode=SCEPTER_MODES[(SCEPTER_MODES.indexOf(this.scepter_mode)+1)%3];this.scepter_cycle_timer=2.0;}
+    }else this.scepter_cycle_timer=2.0;
+
+    const grappling=this.grapple_timer>0&&!this.dead;
+    if(grappling){
+      this.grapple_timer-=dt;
+      const [nx,ny]=normalize(this.grapple_x-this.x,this.grapple_y-(this.y-55));
+      const d=length(this.grapple_x-this.x,this.grapple_y-(this.y-55));
+      const pull=d>95?2100:1200;
+      this.vx+=nx*pull*dt;this.vy+=ny*pull*dt;
+      this.vx=clamp(this.vx,-780,780);this.vy=clamp(this.vy,-820,720);
+      if(d<42)this.grapple_timer=0;
+    }
+    if(!grappling)this.vy+=GRAVITY*dt;
+    this.x+=this.vx*dt;this.y+=this.vy*dt;
+    if(this.y>=GROUND_Y){this.y=GROUND_Y;this.vy=0;this.on_ground=true;} else this.on_ground=false;
+    if(this.x<WALL_PAD){this.x=WALL_PAD;this.vx=Math.max(0,this.vx*-0.25);}
+    else if(this.x>WIDTH-WALL_PAD){this.x=WIDTH-WALL_PAD;this.vx=Math.min(0,this.vx*-0.25);}
+    if(this.dead)this.death_tilt=clamp(this.death_tilt+dt*2.8,0,1);
+  }
+
+  fire(target,game){
+    if(this.dead||this.cooldown>0)return;
+    const spec=WEAPONS[this.weapon],[mx,my]=this.muzzle_pos(),[tx,ty]=target.center();
+    let dx=tx-mx,dy=ty-my;
+    this.dir=dx>=0?1:-1;
+    let nx,ny;
+    if(this.weapon==="bow"||this.weapon==="bomb"){
+      const distance=Math.max(80,Math.abs(dx)),lift=this.weapon==="bow"?0.19:0.34;
+      [nx,ny]=normalize(dx,dy-distance*lift);
+    }else if(this.weapon==="grapple")[nx,ny]=normalize(dx,dy+42);
+    else if(this.weapon==="scepter")[nx,ny]=normalize(dx,dy-8);
+    else if(this.weapon==="portal gun")[nx,ny]=normalize(dx,dy-26);
+    else if(this.weapon==="shuriken"){[nx,ny]=normalize(dx,dy-16);ny-=0.04;}
+    else [nx,ny]=normalize(dx,dy);
+
+    let spread=0;
+    if(this.weapon==="gun")spread=uniform(-0.035,0.035);
+    else if(this.weapon==="shuriken")spread=uniform(-0.055,0.055);
+    if(spread){const a=Math.atan2(ny,nx)+spread;nx=Math.cos(a);ny=Math.sin(a);}
+
+    if(this.weapon==="scepter"){
+      if(this.scepter_mode==="green"){
+        game.create_barrier(this,mx+this.dir*92,GROUND_Y,this.dir);this.cooldown=1.35;
+        for(let i=0;i<18;i++){const a=uniform(0,TAU),s=uniform(30,180);game.particles.push(new Particle(mx,my,Math.cos(a)*s,Math.sin(a)*s,0.35,randint(2,5),GREEN,0));}
+        return;
+      }
+      if(this.scepter_mode==="red"){
+        game.projectiles.push(new Projectile(mx,my,nx*940,ny*940,this,"scepter_red"));
+        this.cooldown=0.92;this.vx-=nx*70;
+        for(let i=0;i<14;i++){const a=Math.atan2(ny,nx)+Math.PI+uniform(-0.65,0.65),s=uniform(80,260);game.particles.push(new Particle(mx,my,Math.cos(a)*s,Math.sin(a)*s,0.28,randint(2,5),ORANGE,0));}
+        return;
+      }
+      if(this.scepter_mode==="pink"){
+        game.projectiles.push(new Projectile(mx,my,nx*690,ny*690,this,"scepter_pink"));
+        this.cooldown=1.0;
+        for(let i=0;i<12;i++){const a=uniform(0,TAU),s=uniform(50,210);game.particles.push(new Particle(mx,my,Math.cos(a)*s,Math.sin(a)*s,0.32,randint(2,5),SCEPTER_COLORS.pink,0));}
+        return;
+      }
+    }
+    game.projectiles.push(new Projectile(mx,my,nx*spec.speed,ny*spec.speed,this,this.weapon));
+    this.cooldown=spec.cooldown;this.vx-=nx*spec.recoil;this.vy-=ny*spec.recoil*0.12;
+    let pc=this.weapon!=="sniper"?5:14;
+    if(this.weapon==="scepter"||this.weapon==="portal gun")pc=12;
+    for(let i=0;i<pc;i++){const s=uniform(40,210),a=Math.atan2(ny,nx)+Math.PI+uniform(-0.55,0.55);game.particles.push(new Particle(mx,my,Math.cos(a)*s,Math.sin(a)*s,0.22,randint(2,5),spec.color,0));}
+    if(this.weapon==="sniper"){game.lasers.push([mx,my,tx,ty,0.12]);game.shake=Math.max(game.shake,7);}
+  }
+
+  take_damage(amount,kx,ky,game){
+    if(this.dead)return false;
+    const blocked=this.guard,actual=amount*(blocked?0.35:1.0),kb=blocked?0.35:1.0;
+    this.hp-=actual;this.flash=0.12;this.vx+=kx*kb;this.vy+=ky*kb;
+    const [cx,cy]=this.center();
+    game.texts.push(new FloatingText(cx,cy-28,blocked?"BLOCK":`-${Math.trunc(actual)}`,blocked?CYAN:YELLOW,"small",0.75));
+    for(let i=0;i<(blocked?5:12);i++){const a=uniform(0,TAU),s=uniform(40,260);game.particles.push(new Particle(cx,cy,Math.cos(a)*s,Math.sin(a)*s,0.35,randint(2,5),blocked?CYAN:[255,245,220],220));}
+    if(!blocked)game.shake=Math.max(game.shake,4);
+    if(this.hp<=0){
+      this.hp=0;this.dead=true;this.guard=false;this.vx+=kx*0.85;this.vy-=260;
+      game.texts.push(new FloatingText(cx,cy-55,"KO",RED,"mid",1.4));game.shake=Math.max(game.shake,18);
+      return true;
+    }
+    return false;
+  }
+
+  draw_weapon(o){
+    const sx=this.x+o[0],sy=this.y+o[1],d=this.dir,hand=[sx+d*18,sy-58],c=WEAPONS[this.weapon].color;
+    if(this.weapon==="gun"){
+      line([45,50,62],hand,[hand[0]+d*34,hand[1]-2],7);
+      rect([35,38,48],hand[0]+d*8-(d>0?0:13),hand[1]+2,13,14);
+    }else if(this.weapon==="bow"){
+      const r=new Rect(hand[0]+d*16-21,hand[1]-29,42,58);
+      const st=d>0?-1.15:Math.PI-1.15,en=d>0?1.15:Math.PI+1.15;
+      arc([106,68,42],r,st,en,4);
+      line([220,220,210],[hand[0]+d*4,hand[1]-25],[hand[0]+d*4,hand[1]+25],2);
+    }else if(this.weapon==="bomb"){
+      circle([42,45,54],[Math.trunc(hand[0]+d*18),Math.trunc(hand[1]-5)],10);
+      line(ORANGE,[hand[0]+d*13,hand[1]-14],[hand[0]+d*8,hand[1]-21],2);
+    }else if(this.weapon==="shuriken"){
+      const cx=hand[0]+d*24,cy=hand[1]-1,spin=ticks()*0.012,pts=[];
+      for(let i=0;i<8;i++){const a=spin+i*Math.PI/4,r=i%2===0?13:4;pts.push([cx+Math.cos(a)*r,cy+Math.sin(a)*r]);}
+      polygon(c,pts);
+    }else if(this.weapon==="sniper"){
+      line([35,49,62],hand,[hand[0]+d*58,hand[1]-4],8);
+      line(CYAN,[hand[0]+d*10,hand[1]-12],[hand[0]+d*34,hand[1]-14],3);
+      circle([30,40,55],[Math.trunc(hand[0]+d*18),Math.trunc(hand[1]-13)],7);
+    }else if(this.weapon==="grapple"){
+      line([28,54,64],hand,[hand[0]+d*38,hand[1]-3],7);
+      circle([120,235,220],[Math.trunc(hand[0]+d*35),Math.trunc(hand[1]-3)],7,2);
+      line([190,245,235],[hand[0]+d*30,hand[1]-7],[hand[0]+d*42,hand[1]-15],2);
+      line([190,245,235],[hand[0]+d*30,hand[1]+1],[hand[0]+d*42,hand[1]+9],2);
+    }else if(this.weapon==="scepter"){
+      const gem=SCEPTER_COLORS[this.scepter_mode];
+      line([78,42,112],[hand[0],hand[1]+18],[hand[0]+d*32,hand[1]-24],6);
+      circle(gem,[Math.trunc(hand[0]+d*35),Math.trunc(hand[1]-28)],10);
+      circle([236,220,255],[Math.trunc(hand[0]+d*35),Math.trunc(hand[1]-28)],4);
+    }else if(this.weapon==="portal gun"){
+      line([34,42,68],hand,[hand[0]+d*46,hand[1]-4],9);
+      circle(CYAN,[Math.trunc(hand[0]+d*47),Math.trunc(hand[1]-4)],10,3);
+      circle(PURPLE,[Math.trunc(hand[0]+d*23),Math.trunc(hand[1]-12)],6);
+    }
+  }
+
+  draw(o){
+    const x=this.x+o[0],y=this.y+o[1],d=this.dir;
+    let c=this.base_color;
+    if(this.dead)c=c.map(v=>Math.max(20,Math.trunc(v*0.35)));
+    else if(this.flash>0)c=WHITE;
+    const tilt=this.death_tilt*d*0.95;
+    const head=[x+Math.sin(tilt)*20,y-100+this.death_tilt*35],neck=[x,y-82+this.death_tilt*24],hip=[x-Math.sin(tilt)*10,y-38+this.death_tilt*35];
+    let armL=[x-d*21,y-61],armR=[x+d*25,y-58];const legL=[x-24,y-5],legR=[x+24,y-5];
+    if(this.guard&&!this.dead){
+      armR=[x+d*15,y-76];armL=[x-d*10,y-75];
+      arc(CYAN,new Rect(x-31,y-93,62,74),-0.8,0.8,4);
+    }
+    const w=6;
+    line(c,neck,hip,w);line(c,neck,armL,w);line(c,neck,armR,w);line(c,hip,legL,w);line(c,hip,legR,w);
+    circle(c,[Math.trunc(head[0]),Math.trunc(head[1])],this.radius,4);
+    circle(c,[Math.trunc(head[0]+d*6),Math.trunc(head[1]-2)],3);
+    if(this.weapon==="scepter"&&!this.dead)
+      drawText(`SCEPTER: ${this.scepter_mode.toUpperCase()}`,SMALL_FONT,SCEPTER_COLORS[this.scepter_mode],Math.trunc(x),Math.trunc(y-132),"center");
+    if(this.grapple_timer>0&&!this.dead){const [mx,my]=this.muzzle_pos();line(CYAN,[mx+o[0],my+o[1]],[this.grapple_x+o[0],this.grapple_y+o[1]],3);}
+    if(!this.dead)this.draw_weapon(o);
+  }
+}
+
+// ======================= 게임 =======================
+class Game{
+  constructor(){
+    this.projectiles=[];this.particles=[];this.texts=[];this.lasers=[];this.portals=[];this.barriers=[];
+    this.shake=0;this.ko_timer=0;this.winner=null;this.round_banner=0;this.state="select";this.selected_weapon="gun";
+    this.reset();
+  }
+  clear_round_objects(){this.projectiles=[];this.particles=[];this.texts=[];this.lasers=[];this.portals=[];this.barriers=[];this.shake=0;this.ko_timer=0;}
+  spawn(){
+    this.player=new Stickman(245,GROUND_Y,[72,196,255],"PLAYER",false);
+    this.ai=new Stickman(WIDTH-245,GROUND_Y,[255,93,108],"AI",true);
+    this.player.weapon=this.selected_weapon;this.ai.weapon=choice(WEAPON_ORDER);this.ai.ai_personality=choice(AI_PERSONALITIES);
+  }
+  reset(){this.clear_round_objects();this.winner=null;this.round_banner=0;this.state="select";this.spawn();}
+  start_duel(){this.clear_round_objects();this.winner=null;this.round_banner=2.2;this.state="duel";this.spawn();}
+  select_weapon(w){
+    if(this.state==="duel")return;
+    this.selected_weapon=w;
+    if(this.state==="ended")this.reset(); else if(this.player)this.player.weapon=w;
+  }
+  handle_input(dt){
+    if(this.state!=="duel")return;
+    let move=0;if(input.left)move-=1;if(input.right)move+=1;
+    this.player.movement(move,input.jump,input.guard,dt);
+    if(!this.player.dead&&!this.ai.dead){const dx=this.ai.x-this.player.x;if(Math.abs(dx)>4)this.player.dir=dx>0?1:-1;}
+  }
+  update(dt){
+    this.round_banner=Math.max(0,this.round_banner-dt);this.shake=Math.max(0,this.shake-dt*22);
+    if(this.state==="duel"&&this.winner===null){
+      const [m,j,gd]=this.ai.ai_control(this,this.player,dt);
+      this.ai.movement(m,j,gd,dt);
+      this.player.fire(this.ai,this);this.ai.fire(this.player,this);
+    }
+    this.player.update(dt);this.ai.update(dt);
+    this.update_projectiles(dt);this.update_portals(dt);this.update_barriers(dt);
+    for(const p of this.particles)p.update(dt);this.particles=this.particles.filter(p=>p.life>0);
+    for(const t of this.texts)t.update(dt);this.texts=this.texts.filter(t=>t.life>0);
+    for(const l of this.lasers)l[4]-=dt;this.lasers=this.lasers.filter(l=>l[4]>0);
+    if(this.winner){this.ko_timer+=dt;if(this.state==="duel")this.state="ended";}
+  }
+  update_projectiles(dt){
+    for(const p of this.projectiles){
+      p.update(dt);
+      if(p.explosive&&p.dead){this.explode(p.x,p.y,p.owner,p.damage);continue;}
+      if(p.kind==="grapple"&&p.dead&&p.stuck){this.apply_grapple_anchor(p.owner,p.impact_x,p.impact_y);continue;}
+      if(p.kind==="portal gun"&&p.dead&&p.stuck){this.spawn_portal(p.impact_x,p.impact_y,p.owner);continue;}
+      if(p.kind==="scepter_pink"&&p.dead){this.trigger_pink_blink(p);continue;}
+      if(p.dead)continue;
+
+      let blocked=false;
+      for(const b of this.barriers){
+        if(b.owner===p.owner)continue;
+        if(b.rect().collide(p.rect())){
+          if(p.explosive){p.dead=true;this.explode(p.x,p.y,p.owner,p.damage);}
+          else if(p.kind==="scepter_pink"){p.dead=true;this.trigger_pink_blink(p);}
+          else{
+            p.dead=true;this.texts.push(new FloatingText(p.x,p.y-18,"BLOCK",GREEN,"small",0.55));
+            for(let i=0;i<10;i++){const a=uniform(0,TAU),s=uniform(40,220);this.particles.push(new Particle(p.x,p.y,Math.cos(a)*s,Math.sin(a)*s,0.35,randint(2,5),GREEN,0));}
+          }
+          blocked=true;break;
+        }
+      }
+      if(blocked)continue;
+
+      for(const t of [this.player,this.ai]){
+        if(t===p.owner||t.dead||p.hit_ids.has(t))continue;
+        const [tcx,tcy]=t.center();
+        const redHit=p.kind==="scepter_red"&&length(tcx-p.x,tcy-p.y)<46;
+        if(p.rect().collide(t.body_rect())||redHit){
+          const dx=t.x>p.owner.x?1:-1;
+          if(p.explosive){p.dead=true;this.explode(p.x,p.y,p.owner,p.damage);break;}
+          if(p.kind==="grapple"){
+            const [nx]=normalize(p.owner.x-t.x,p.owner.y-t.y);
+            const ko=t.take_damage(p.damage,nx*360,-120,this);
+            p.owner.vx+=-nx*210;p.owner.vy+=-160;
+            this.texts.push(new FloatingText(p.x,p.y-20,"PULL",CYAN,"small",0.65));
+            this.shake=Math.max(this.shake,5);p.hit_ids.add(t);
+            if(ko)this.winner=p.owner.name;p.dead=true;break;
+          }
+          if(p.kind==="scepter_red"){const ko=this.scepter_red_burst(p,t);p.hit_ids.add(t);if(ko)this.winner=p.owner.name;p.dead=true;break;}
+          if(p.kind==="scepter_pink"){p.dead=true;this.trigger_pink_blink(p);break;}
+          if(p.kind==="portal gun"){
+            const ko=t.take_damage(p.damage,dx*p.spec.knockback,-70,this);
+            this.teleport_target(t);p.hit_ids.add(t);if(ko)this.winner=p.owner.name;p.dead=true;break;
+          }
+          const ko=t.take_damage(p.damage,dx*p.spec.knockback,-95,this);
+          p.hit_ids.add(t);
+          if(p.kind==="sniper")this.shake=Math.max(this.shake,13);
+          if(ko)this.winner=p.owner.name;
+          if(!p.pierce){p.dead=true;break;}
+        }
+      }
+    }
+    this.projectiles=this.projectiles.filter(p=>!p.dead);
+  }
+  apply_grapple_anchor(owner,x,y){
+    if(owner.dead)return;
+    owner.grapple_x=clamp(x,WALL_PAD,WIDTH-WALL_PAD);owner.grapple_y=clamp(y,70,GROUND_Y-8);owner.grapple_timer=1.25;
+    const [nx,ny]=normalize(owner.grapple_x-owner.x,owner.grapple_y-(owner.y-55));
+    owner.vx+=nx*520;owner.vy+=ny*360-140;
+    this.texts.push(new FloatingText(owner.x,owner.y-112,"GRAPPLE",CYAN,"small",0.65));
+    for(let i=0;i<15;i++){const a=uniform(0,TAU),s=uniform(40,240);this.particles.push(new Particle(x,y,Math.cos(a)*s,Math.sin(a)*s,0.35,randint(2,5),CYAN,140));}
+  }
+  scepter_red_burst(p,t){
+    const [tx,ty]=t.center(),d=length(tx-p.x,ty-p.y),scale=clamp(1-d/48,0.35,1.0),amount=lerp(14,26,scale);
+    const [nx]=normalize(tx-p.owner.x,ty-p.owner.y);
+    const ko=t.take_damage(amount,nx*lerp(260,560,scale),-lerp(80,180,scale),this);
+    this.shake=Math.max(this.shake,8);
+    this.texts.push(new FloatingText(p.x,p.y-22,"RED",SCEPTER_COLORS.red,"small",0.55));
+    for(let i=0;i<28;i++){const a=uniform(0,TAU),s=uniform(70,360);this.particles.push(new Particle(p.x,p.y,Math.cos(a)*s,Math.sin(a)*s,0.45,randint(2,7),choice([SCEPTER_COLORS.red,ORANGE,YELLOW]),120));}
+    return ko;
+  }
+  trigger_pink_blink(p){
+    if(p.triggered||p.owner.dead)return;
+    p.triggered=true;const o=p.owner,ox=o.x,oy=o.y;
+    o.x=clamp(p.x,70,WIDTH-70);
+    o.y=p.y>GROUND_Y-120?GROUND_Y:clamp(p.y+55,120,GROUND_Y);
+    o.vx*=0.15;o.vy=Math.min(o.vy,-80);o.portal_cooldown=0.35;this.shake=Math.max(this.shake,7);
+    for(const [px,py] of [[ox,oy-55],[o.x,o.y-55]])
+      for(let i=0;i<20;i++){const a=uniform(0,TAU),s=uniform(60,300);this.particles.push(new Particle(px,py,Math.cos(a)*s,Math.sin(a)*s,0.5,randint(2,6),choice([SCEPTER_COLORS.pink,PURPLE,WHITE]),0));}
+    for(const t of [this.player,this.ai]){
+      if(t===o||t.dead)continue;
+      const [tx,ty]=t.center(),d=length(tx-o.x,ty-(o.y-55));
+      if(d<95){const sc=1-d/95,[nx]=normalize(tx-o.x,ty-(o.y-55));if(t.take_damage(8+4*sc,nx*270*sc,-100*sc,this))this.winner=o.name;}
+    }
+    this.texts.push(new FloatingText(o.x,o.y-120,"BLINK",SCEPTER_COLORS.pink,"small",0.7));
+  }
+  create_barrier(owner,x,y,dir){
+    const b=new Barrier(x,y,owner,dir);this.barriers.push(b);if(this.barriers.length>4)this.barriers.shift();
+    this.texts.push(new FloatingText(b.x,b.y-b.h-12,"GREEN",GREEN,"small",0.65));
+  }
+  update_barriers(dt){
+    for(const b of this.barriers){
+      b.update(dt);const r=b.rect();
+      for(const t of [this.player,this.ai]){
+        if(t.dead||!r.collide(t.body_rect()))continue;
+        const push=t.x>b.x?1:-1;
+        if(t===b.owner){t.vy=Math.min(t.vy,-420);t.x+=push*8;}
+        else{t.x+=push*18;t.vx+=push*260;t.stun_timer=Math.max(t.stun_timer,0.35);this.texts.push(new FloatingText(t.x,t.y-115,"STUN",GREEN,"small",0.35));}
+      }
+    }
+    this.barriers=this.barriers.filter(b=>b.life>0);
+  }
+  spawn_portal(x,y,owner){
+    const p=new Portal(x,y,owner);this.portals.push(p);if(this.portals.length>4)this.portals.shift();
+    this.texts.push(new FloatingText(p.x,p.y-45,"PORTAL",CYAN,"small",0.8));
+    for(let i=0;i<24;i++){const a=uniform(0,TAU),s=uniform(35,260);this.particles.push(new Particle(p.x,p.y,Math.cos(a)*s,Math.sin(a)*s,0.55,randint(2,6),choice([CYAN,PURPLE,WHITE]),0));}
+  }
+  safe_teleport_position(t){
+    for(let i=0;i<24;i++){const x=randint(105,WIDTH-105);if(Math.abs(x-t.x)>=180)return [x,GROUND_Y];}
+    const side=t.x>WIDTH/2?-1:1;return [clamp(t.x+side*260,105,WIDTH-105),GROUND_Y];
+  }
+  teleport_target(t){
+    if(t.dead||t.portal_cooldown>0)return;
+    const ox=t.x,oy=t.y;[t.x,t.y]=this.safe_teleport_position(t);
+    t.vx*=-0.35;t.vy=Math.min(t.vy,-120);t.portal_cooldown=1.0;this.shake=Math.max(this.shake,8);
+    this.texts.push(new FloatingText(t.x,t.y-110,"WARP",PURPLE,"small",0.75));
+    for(const [px,py] of [[ox,oy-55],[t.x,t.y-55]])
+      for(let i=0;i<18;i++){const a=uniform(0,TAU),s=uniform(45,260);this.particles.push(new Particle(px,py,Math.cos(a)*s,Math.sin(a)*s,0.5,randint(2,6),choice([CYAN,PURPLE]),0));}
+  }
+  update_portals(dt){
+    for(const p of this.portals){
+      p.update(dt);
+      for(const t of [this.player,this.ai]){
+        if(t.dead||t.portal_cooldown>0||p.used_targets.has(t))continue;
+        const [tx,ty]=t.center();
+        if(length(tx-p.x,ty-p.y)<p.radius){p.used_targets.set(t,1.0);this.teleport_target(t);}
+      }
+    }
+    this.portals=this.portals.filter(p=>p.life>0);
+  }
+  explode(x,y,owner,damage){
+    const radius=112;this.shake=Math.max(this.shake,14);
+    for(let i=0;i<46;i++){const a=uniform(0,TAU),s=uniform(80,520);this.particles.push(new Particle(x,y,Math.cos(a)*s,Math.sin(a)*s,uniform(0.28,0.8),randint(3,9),choice([ORANGE,YELLOW,[110,110,118],[255,235,180]]),520));}
+    for(const t of [this.player,this.ai]){
+      if(t.dead)continue;
+      const [tx,ty]=t.center(),d=length(tx-x,ty-y);
+      if(d<=radius){
+        const sc=1-d/radius;let amount=damage*(0.35+sc*0.95);if(t===owner)amount*=0.42;
+        const [nx,ny]=normalize(tx-x,ty-y-30);
+        if(t.take_damage(amount,nx*520*sc,ny*430*sc-130,this))
+          this.winner=t!==owner?owner.name:(owner===this.player?"AI":"PLAYER");
+      }
+    }
+  }
+
+  draw_bg(o){
+    const gr=g.createLinearGradient(0,0,0,HEIGHT);gr.addColorStop(0,col(BG_TOP));gr.addColorStop(1,col(BG_BOTTOM));
+    g.fillStyle=gr;g.fillRect(0,0,WIDTH,HEIGHT);
+    const [ox,oy]=o;
+    for(let i=0;i<9;i++)circle([55,130,194],[Math.trunc(i*150+20+ox*0.25),Math.trunc(115+Math.sin(i)*18+oy*0.1)],44,2);
+    rect(FLOOR_EDGE,ox,GROUND_Y+oy,WIDTH,8);
+    rect(FLOOR,ox,GROUND_Y+8+oy,WIDTH,HEIGHT-GROUND_Y);
+    for(let x=0;x<WIDTH;x+=60)line([29,48,68],[x+ox,GROUND_Y+34+oy],[x+38+ox,GROUND_Y+34+oy],2);
+  }
+  draw_health_bar(x,y,hp,label,flip=false){
+    const w=345,h=24;
+    rect([18,26,38],x,y,w,h,0,4);
+    const fill=Math.trunc(w*clamp(hp/100,0,1));
+    if(fill>0)rect(healthColor(hp),x+(flip?w-fill:0),y,fill,h,0,4);
+    rect(WHITE,x,y,w,h,2,4);
+    drawText(`${label} ${String(Math.trunc(hp)).padStart(3,"0")}`,SMALL_FONT,WHITE,x+(flip?w:0),y-2,flip?"topright":"topleft");
+  }
+  draw_ui(){
+    this.draw_health_bar(35,28,this.player.hp,"PLAYER");
+    this.draw_health_bar(WIDTH-380,28,this.ai.hp,"AI",true);
+    let pw=this.player.weapon.toUpperCase(),aw=this.ai.weapon.toUpperCase();
+    if(this.player.weapon==="scepter")pw+=":"+this.player.scepter_mode.toUpperCase();
+    if(this.ai.weapon==="scepter")aw+=":"+this.ai.scepter_mode.toUpperCase();
+    drawText(`${pw}  VS  ${aw}`,FONT,WHITE,WIDTH/2,28,"center");
+
+    rect([16,36,62],28,92,170,240,0,6);rect([106,177,220],28,92,170,240,2,6);
+    WEAPON_ORDER.forEach((n,i)=>drawText(`${i+1}  ${n}`,SMALL_FONT,this.player.weapon===n?YELLOW:WHITE,43,107+i*27));
+
+    const controls=this.state==="duel"
+      ?"ARROWS: MOVE / JUMP / GUARD     WEAPON LOCKED     R: SELECT"
+      :"1-8: SELECT WEAPON     ENTER/SPACE: START DUEL     R: RESET";
+    drawText(controls,SMALL_FONT,[215,232,246],WIDTH/2,HEIGHT-34,"center");
+
+    if(this.state==="select"){
+      drawText("CHOOSE YOUR WEAPON",MID_FONT,YELLOW,WIDTH/2,118,"center");
+      drawText(`SELECTED: ${this.selected_weapon.toUpperCase()}`,FONT,WHITE,WIDTH/2,158,"center");
+      drawText("PRESS ENTER TO START",FONT,CYAN,WIDTH/2,198,"center");
+    }else if(this.round_banner>0){
+      drawText(`AI STYLE: ${this.ai.ai_personality.toUpperCase()}`,MID_FONT,YELLOW,WIDTH/2,98,"center");
+    }
+    if(this.winner){
+      drawText("KO",BIG_FONT,RED,WIDTH/2,HEIGHT/2-70,"center");
+      drawText(`${this.winner} WINS`,MID_FONT,WHITE,WIDTH/2,HEIGHT/2+4,"center");
+      drawText("SELECT 1-8 FOR NEXT DUEL",FONT,YELLOW,WIDTH/2,HEIGHT/2+50,"center");
+      drawText("OR PRESS ENTER TO RUN IT BACK",SMALL_FONT,CYAN,WIDTH/2,HEIGHT/2+82,"center");
+    }
+  }
+  draw(){
+    let o=[0,0];
+    if(this.shake>0){const s=Math.trunc(this.shake);o=[randint(-s,s),randint(-s,s)];}
+    this.draw_bg(o);
+    for(const l of this.lasers){
+      const a=clamp(l[4]/0.12,0,1);
+      line(CYAN.map(v=>Math.trunc(v*a)),[l[0]+o[0],l[1]+o[1]],[l[2]+o[0],l[3]+o[1]],3);
+      line(WHITE,[l[0]+o[0],l[1]+o[1]],[l[2]+o[0],l[3]+o[1]],1);
+    }
+    for(const p of this.portals)p.draw(o);
+    for(const b of this.barriers)b.draw(o);
+    for(const p of this.projectiles)p.draw(o);
+    this.player.draw(o);this.ai.draw(o);
+    for(const p of this.particles)p.draw(o);
+    for(const t of this.texts)t.draw(o);
+    this.draw_ui();
+  }
+}
+
+// ======================= 입력 (키보드 + 터치 버튼) =======================
+const keys={left:false,right:false,jump:false,guard:false};
+const touch={left:false,right:false,jump:false,guard:false};
+const input={get left(){return keys.left||touch.left},get right(){return keys.right||touch.right},
+             get jump(){return keys.jump||touch.jump},get guard(){return keys.guard||touch.guard}};
+const KEYMAP={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"jump",ArrowDown:"guard"};
+
+const game=new Game();
+
+document.addEventListener("keydown",e=>{
+  if(KEYMAP[e.key]){keys[KEYMAP[e.key]]=true;e.preventDefault();return;}
+  if(e.repeat)return;
+  if(e.key==="r"||e.key==="R")game.reset();
+  else if(e.key==="Enter"||e.key===" "){e.preventDefault();if(game.state!=="duel")game.start_duel();}
+  else if(/^[1-8]$/.test(e.key))game.select_weapon(WEAPON_ORDER[+e.key-1]);
+});
+document.addEventListener("keyup",e=>{if(KEYMAP[e.key])keys[KEYMAP[e.key]]=false;});
+window.addEventListener("blur",()=>{for(const k in keys)keys[k]=false;for(const k in touch)touch[k]=false;});
+
+// 누르고 있는 동안 유지되는 버튼 (← → 점프 가드) — 여러 손가락 동시 입력 가능
+document.querySelectorAll("[data-hold]").forEach(btn=>{
+  const k=btn.dataset.hold;
+  const on=e=>{e.preventDefault();btn.setPointerCapture?.(e.pointerId);touch[k]=true;btn.classList.add("on");};
+  const off=()=>{touch[k]=false;btn.classList.remove("on");};
+  btn.addEventListener("pointerdown",on);
+  btn.addEventListener("pointerup",off);btn.addEventListener("pointercancel",off);btn.addEventListener("lostpointercapture",off);
+  btn.addEventListener("contextmenu",e=>e.preventDefault());
+});
+
+// 무기 선택 버튼
+const wbox=document.getElementById("weapons");
+WEAPON_ORDER.forEach((w,i)=>{
+  const b=document.createElement("button");
+  b.innerHTML=`<b>${i+1}</b>${w}`;b.dataset.w=w;
+  b.addEventListener("click",()=>game.select_weapon(w));
+  wbox.appendChild(b);
+});
+document.getElementById("start").addEventListener("click",()=>{if(game.state!=="duel")game.start_duel();});
+document.getElementById("resetBtn").addEventListener("click",()=>game.reset());
+document.getElementById("resetBtn2").addEventListener("click",()=>game.reset());
+
+// 상태에 따라 아래 버튼 영역 전환 (선택/종료 화면 ↔ 대결 중)
+let uiKey="";
+function syncUI(){
+  const key=game.state+"|"+game.selected_weapon;
+  if(key===uiKey)return; uiKey=key;
+  document.body.classList.toggle("menu",game.state!=="duel");
+  if(game.state==="duel"){for(const k in touch)touch[k]=false;document.querySelectorAll(".on").forEach(b=>b.classList.remove("on"));}
+  wbox.querySelectorAll("button").forEach(b=>b.classList.toggle("sel",b.dataset.w===game.selected_weapon));
+  document.getElementById("start").textContent=game.state==="ended"?"다시 대결 (같은 무기)":"대결 시작";
+  requestAnimationFrame(fit);
+}
+
+// ======================= 화면 크기 맞춤 =======================
+const stage=document.getElementById("stage");
+function fit(){
+  const k=Math.min(stage.clientWidth/WIDTH,stage.clientHeight/HEIGHT);
+  const w=Math.max(1,Math.floor(WIDTH*k)),h=Math.max(1,Math.floor(HEIGHT*k)),dpr=window.devicePixelRatio||1;
+  canvas.style.width=w+"px";canvas.style.height=h+"px";
+  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+}
+window.addEventListener("resize",fit);
+window.addEventListener("orientationchange",()=>setTimeout(fit,200));
+
+// ======================= 메인 루프 (원본처럼 60FPS 고정 스텝) =======================
+const STEP=1/60;let acc=0,last=performance.now();
+function frame(now){
+  acc+=Math.min((now-last)/1000,0.1);last=now;
+  let n=0;
+  while(acc>=STEP&&n<4){game.handle_input(STEP);game.update(STEP);acc-=STEP;n++;}
+  if(n===4)acc=0;
+  syncUI();
+  g.setTransform(canvas.width/WIDTH,0,0,canvas.height/HEIGHT,0,0);
+  game.draw();
+  requestAnimationFrame(frame);
+}
+syncUI();fit();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

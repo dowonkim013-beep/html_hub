@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>테트리스</title>
+<meta name="description" content="홀드·고스트 블록·하드 드롭이 있는 테트리스. 키보드와 터치 버튼 모두 지원합니다.">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  html,body{margin:0;height:100%;background:#000;color:#fff;overflow:hidden;
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",Arial,sans-serif}
+  body{display:flex;flex-direction:column;align-items:center;
+    padding:calc(env(safe-area-inset-top) + 8px) 8px calc(env(safe-area-inset-bottom) + 10px)}
+  #top{flex:1;min-height:0;width:100%;display:flex;justify-content:center;gap:10px}
+  #boardWrap{position:relative;height:100%;display:flex;align-items:flex-start}
+  #board{display:block;touch-action:none}
+  #info{display:flex;flex-direction:column;gap:6px;min-width:84px;padding-top:4px}
+  .label{font-size:13px;color:#aaa;letter-spacing:1px}
+  #score{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;margin-bottom:14px}
+  #hold{display:block;background:#000;border:1px solid #444}
+  .small{margin-top:auto;display:flex;flex-direction:column;gap:6px}
+  .small button{height:36px;font-size:13px;border-radius:8px}
+
+  #overlay{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;background:rgba(0,0,0,.72);text-align:center}
+  #overlay.show{display:flex}
+  #overlay h2{margin:0;font-size:26px}
+  #overlay p{margin:0;color:#ccc}
+  #overlay button{height:46px;padding:0 22px;font-size:16px;border-radius:12px;background:#fff;color:#000;border:0;font-weight:700}
+
+  #pad{width:100%;max-width:420px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;touch-action:none}
+  button{font:inherit;color:#fff;background:#222;border:1px solid #3a3a3a;border-radius:14px;cursor:pointer}
+  #pad button{height:58px;font-size:22px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+  #pad button small{font-size:11px;font-weight:500;color:#aaa;margin-top:4px}
+  #pad button.on{background:#444;transform:scale(.96)}
+  .hold{color:#7ff}.drop{color:#ff8}
+  @media (hover:hover){ .keys{display:block} }
+  .keys{display:none;font-size:11px;color:#777;line-height:1.6;margin-top:8px}
+</style>
+</head>
+<body>
+<div id="top">
+  <div id="boardWrap">
+    <canvas id="board"></canvas>
+    <div id="overlay">
+      <h2 id="ovTitle">일시정지</h2>
+      <p id="ovText"></p>
+      <button id="ovBtn">계속하기</button>
+    </div>
+  </div>
+  <div id="info">
+    <div class="label">SCORE</div>
+    <div id="score">0</div>
+    <div class="label">HOLD</div>
+    <canvas id="hold"></canvas>
+    <div class="keys">←→ 이동<br>↑ 회전<br>↓ 빠르게<br>Space 드롭<br>Q 홀드<br>P 일시정지</div>
+    <div class="small">
+      <button id="pauseBtn">일시정지</button>
+    </div>
+  </div>
+</div>
+
+<div id="pad">
+  <button class="hold" data-act="hold">HOLD<small>Q</small></button>
+  <button data-act="rotate">↻<small>회전</small></button>
+  <button class="drop" data-act="drop">⤓<small>드롭</small></button>
+  <button data-act="left">←<small>왼쪽</small></button>
+  <button data-act="down">↓<small>빠르게</small></button>
+  <button data-act="right">→<small>오른쪽</small></button>
+</div>
+
+<script>
+// ===== 원본(tetris_v5.py) 규칙 그대로 =====
+const COLS = 10, ROWS = 20;
+const BLACK = null;
+const COLORS = ["rgb(0,255,255)","rgb(0,0,255)","rgb(255,165,0)","rgb(255,255,0)","rgb(0,255,0)","rgb(128,0,128)","rgb(255,0,0)"];
+const SHAPES = [
+  [[1,1,1,1]],
+  [[1,0,0],[1,1,1]],
+  [[0,0,1],[1,1,1]],
+  [[1,1],[1,1]],
+  [[0,1,1],[1,1,0]],
+  [[0,1,0],[1,1,1]],
+  [[1,1,0],[0,1,1]]
+];
+const pickRand = a => a[Math.floor(Math.random() * a.length)];
+
+class Block{
+  constructor(){
+    this.shape = pickRand(SHAPES).map(r => r.slice());
+    this.color = pickRand(COLORS);            // 원본처럼 색은 모양과 별개로 무작위
+    this.x = Math.floor(COLS / 2) - Math.floor(this.shape[0].length / 2);
+    this.y = 0;
+  }
+  rotate(){  // 시계 방향 회전: zip(*shape[::-1])
+    const s = this.shape.slice().reverse();
+    this.shape = s[0].map((_, i) => s.map(row => row[i]));
+  }
+}
+
+function collides(board, b, dx = 0, dy = 0){
+  for(let y = 0; y < b.shape.length; y++)
+    for(let x = 0; x < b.shape[y].length; x++){
+      if(!b.shape[y][x]) continue;
+      const nx = b.x + x + dx, ny = b.y + y + dy;
+      if(nx < 0 || nx >= COLS || ny >= ROWS) return true;
+      if(ny >= 0 && board[ny][nx] !== BLACK) return true;
+    }
+  return false;
+}
+function merge(board, b){
+  b.shape.forEach((row, y) => row.forEach((c, x) => {
+    if(c && b.y + y >= 0) board[b.y + y][b.x + x] = b.color;
+  }));
+}
+function clearLines(board){
+  const kept = board.filter(row => row.includes(BLACK));
+  const cleared = ROWS - kept.length;
+  for(let i = 0; i < cleared; i++) kept.unshift(Array(COLS).fill(BLACK));
+  return [kept, cleared];
+}
+function ghostY(board, b){
+  let gy = b.y;
+  while(!collides(board, b, 0, gy - b.y + 1)) gy++;
+  return gy;
+}
+
+// ===== 게임 상태 =====
+const NORMAL = 500, FAST = 50;
+let board, cur, next, hold, holdUsed, score, fallTime, speed, state; // state: play | pause | over
+
+function newGame(){
+  board = Array.from({length: ROWS}, () => Array(COLS).fill(BLACK));
+  cur = new Block(); next = new Block(); hold = null; holdUsed = false;
+  score = 0; fallTime = 0; speed = NORMAL;
+  state = "play"; hideOverlay(); render();
+}
+
+function lockAndSpawn(){
+  merge(board, cur);
+  let cleared; [board, cleared] = clearLines(board);
+  score += cleared * 100;
+  cur = next; next = new Block(); holdUsed = false;
+  if(collides(board, cur)) gameOver();
+}
+
+const actions = {
+  left(){ if(!collides(board, cur, -1)) cur.x--; },
+  right(){ if(!collides(board, cur, 1)) cur.x++; },
+  rotate(){ const old = cur.shape; cur.rotate(); if(collides(board, cur)) cur.shape = old; },
+  drop(){ while(!collides(board, cur, 0, 1)) cur.y++; lockAndSpawn(); },
+  hold(){
+    if(holdUsed) return;
+    if(hold === null){ hold = cur; cur = next; next = new Block(); }
+    else { [cur, hold] = [hold, cur]; }
+    holdUsed = true;
+    cur.x = Math.floor(COLS / 2) - Math.floor(cur.shape[0].length / 2);
+    cur.y = 0;
+  },
+  downStart(){ speed = FAST; },
+  downEnd(){ speed = NORMAL; }
+};
+function act(name){
+  if(state !== "play") return;
+  actions[name]();
+  render();
+}
+
+// ===== 그리기 =====
+const cv = document.getElementById("board"), ctx = cv.getContext("2d");
+const hv = document.getElementById("hold"), hctx = hv.getContext("2d");
+let CELL = 30;
+
+function layout(){
+  const dpr = window.devicePixelRatio || 1;
+  const wrap = document.getElementById("top");
+  const infoW = 94;
+  CELL = Math.max(12, Math.floor(Math.min((wrap.clientWidth - infoW - 10) / COLS, wrap.clientHeight / ROWS)));
+  cv.style.width = CELL * COLS + "px"; cv.style.height = CELL * ROWS + "px";
+  cv.width = CELL * COLS * dpr; cv.height = CELL * ROWS * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const H = 84, hc = Math.floor(H / 4.5);
+  hv.style.width = hv.style.height = H + "px";
+  hv.width = hv.height = H * dpr;
+  hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  hv.dataset.cell = hc;
+  render();
+}
+
+function cellRect(c, x, y, size, fill, stroke){
+  if(fill){ c.fillStyle = fill; c.fillRect(x, y, size, size); }
+  if(stroke){ c.strokeStyle = stroke; c.lineWidth = 1; c.strokeRect(x + .5, y + .5, size - 1, size - 1); }
+}
+
+function render(){
+  if(!board) return;
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, CELL * COLS, CELL * ROWS);
+  for(let y = 0; y < ROWS; y++)
+    for(let x = 0; x < COLS; x++)
+      cellRect(ctx, x * CELL, y * CELL, CELL, board[y][x] || "#000", "rgb(100,100,100)");
+
+  if(state !== "over"){
+    const gy = ghostY(board, cur);
+    cur.shape.forEach((row, y) => row.forEach((c, x) => {
+      if(c) cellRect(ctx, (cur.x + x) * CELL, (gy + y) * CELL, CELL, null, "rgb(180,180,180)");
+    }));
+    cur.shape.forEach((row, y) => row.forEach((c, x) => {
+      if(c) cellRect(ctx, (cur.x + x) * CELL, (cur.y + y) * CELL, CELL, cur.color, "#fff");
+    }));
+  }
+
+  document.getElementById("score").textContent = score;
+
+  const H = 84, hc = +hv.dataset.cell;
+  hctx.fillStyle = "#000"; hctx.fillRect(0, 0, H, H);
+  if(hold){
+    const w = hold.shape[0].length * hc, h = hold.shape.length * hc;
+    const ox = Math.floor((H - w) / 2), oy = Math.floor((H - h) / 2);
+    hctx.globalAlpha = holdUsed ? .45 : 1;
+    hold.shape.forEach((row, y) => row.forEach((c, x) => {
+      if(c) cellRect(hctx, ox + x * hc, oy + y * hc, hc, hold.color, "#fff");
+    }));
+    hctx.globalAlpha = 1;
+  }
+}
+
+// ===== 게임 루프 =====
+let last = performance.now();
+function loop(now){
+  const dt = Math.min(now - last, 1000); last = now;
+  if(state === "play"){
+    fallTime += dt;
+    if(fallTime >= speed){
+      fallTime = 0;
+      if(!collides(board, cur, 0, 1)) cur.y++;
+      else lockAndSpawn();
+      render();
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+// ===== 일시정지 / 게임오버 =====
+const ov = document.getElementById("overlay");
+function showOverlay(title, text, btn){
+  document.getElementById("ovTitle").textContent = title;
+  document.getElementById("ovText").textContent = text;
+  document.getElementById("ovBtn").textContent = btn;
+  ov.classList.add("show");
+}
+function hideOverlay(){ ov.classList.remove("show"); }
+function pause(){ if(state !== "play") return; state = "pause"; speed = NORMAL; showOverlay("일시정지", "", "계속하기"); }
+function resume(){ if(state !== "pause") return; state = "play"; last = performance.now(); hideOverlay(); }
+function gameOver(){ state = "over"; showOverlay("게임 오버", `점수 ${score}`, "다시 하기"); }
+
+document.getElementById("ovBtn").onclick = () => state === "over" ? newGame() : resume();
+document.getElementById("pauseBtn").onclick = () => state === "pause" ? resume() : pause();
+document.addEventListener("visibilitychange", () => { if(document.hidden) pause(); });
+
+// ===== 키보드 (원본 키 그대로 + P 일시정지) =====
+document.addEventListener("keydown", e => {
+  const map = {ArrowLeft:"left", ArrowRight:"right", ArrowUp:"rotate", " ":"drop", q:"hold", Q:"hold"};
+  if(e.key === "p" || e.key === "P" || e.key === "Escape"){ state === "pause" ? resume() : pause(); return; }
+  if(e.key === "ArrowDown"){ e.preventDefault(); if(state === "play") actions.downStart(); return; }
+  if(map[e.key]){ e.preventDefault(); if(e.key === " " && e.repeat) return; act(map[e.key]); }
+});
+document.addEventListener("keyup", e => { if(e.key === "ArrowDown") actions.downEnd(); });
+
+// ===== 터치 버튼 =====
+// ←/→ 는 누르고 있으면 반복 이동, ↓ 는 누르는 동안 빠르게 떨어짐
+const REPEAT_DELAY = 170, REPEAT_RATE = 55;
+document.querySelectorAll("#pad button").forEach(btn => {
+  const a = btn.dataset.act;
+  let timer = null;
+  const end = () => {
+    btn.classList.remove("on");
+    clearTimeout(timer); clearInterval(timer); timer = null;
+    if(a === "down") actions.downEnd();
+  };
+  btn.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    btn.setPointerCapture(e.pointerId);
+    btn.classList.add("on");
+    if(a === "down"){ if(state === "play") actions.downStart(); return; }
+    act(a);
+    if(a === "left" || a === "right"){
+      timer = setTimeout(() => { timer = setInterval(() => act(a), REPEAT_RATE); }, REPEAT_DELAY);
+    }
+  });
+  btn.addEventListener("pointerup", end);
+  btn.addEventListener("pointercancel", end);
+  btn.addEventListener("contextmenu", e => e.preventDefault());
+});
+
+window.addEventListener("resize", layout);
+newGame();
+layout();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

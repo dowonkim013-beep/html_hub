@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LCK Companion - 경기 관람 도우미</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto; background: linear-gradient(135deg, #f0f9ff 0%, #f0f4ff 100%); color: #1f2937; }
+    .navbar { background: white; border-bottom: 1px solid #e5e7eb; padding: 1rem 2rem; position: sticky; top: 0; z-index: 100; }
+    .navbar-content { max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+    .logo { font-size: 1.5rem; font-weight: 700; color: #2563eb; }
+    .nav-links { display: flex; gap: 2rem; list-style: none; align-items: center; }
+    .nav-links a { text-decoration: none; color: #6b7280; cursor: pointer; }
+    .nav-links a.active { color: #2563eb; font-weight: 600; border-bottom: 2px solid #2563eb; }
+    .logout-btn { background: #2563eb; color: white; border: none; padding: 0.5rem 1rem; border-radius: 6px; cursor: pointer; }
+    .page { display: none; }
+    .page.active { display: block; }
+    .container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+    .auth-container { max-width: 400px; margin: 4rem auto; background: white; padding: 3rem; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.07); }
+    .form-group { margin-bottom: 1.5rem; }
+    .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 500; }
+    .form-group input { width: 100%; padding: 0.75rem; border: 1px solid #e5e7eb; border-radius: 6px; }
+    .btn { padding: 0.75rem 1.5rem; border: none; border-radius: 6px; cursor: pointer; font-weight: 500; }
+    .btn-primary { background: #2563eb; color: white; width: 100%; }
+    .welcome-card { background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%); color: white; padding: 3rem; border-radius: 12px; margin-bottom: 3rem; box-shadow: 0 10px 30px rgba(37, 99, 235, 0.2); }
+    
+    .home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem; margin-bottom: 2rem; }
+    .feature-card { background: white; border-radius: 12px; padding: 2rem; box-shadow: 0 4px 12px rgba(0,0,0,0.08); transition: all 0.3s ease; border-top: 4px solid #2563eb; cursor: pointer; }
+    .feature-card:hover { transform: translateY(-8px); box-shadow: 0 12px 24px rgba(0,0,0,0.15); border-top: 4px solid #7c3aed; }
+    .feature-icon { font-size: 3rem; margin-bottom: 1rem; }
+    .feature-card h3 { font-size: 1.3rem; margin-bottom: 0.5rem; color: #1f2937; }
+    .feature-card p { color: #6b7280; margin-bottom: 1.5rem; font-size: 0.95rem; line-height: 1.5; }
+    .feature-btn { background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%); color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 6px; cursor: pointer; font-weight: 500; transition: all 0.3s; }
+    .feature-btn:hover { transform: scale(1.05); box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3); }
+    
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2rem; margin-bottom: 2rem; }
+    .card { background: white; padding: 1.5rem; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); border-left: 4px solid #2563eb; cursor: pointer; transition: all 0.3s; }
+    .card:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    .section-title { font-size: 1.5rem; color: #1f2937; margin-bottom: 1.5rem; margin-top: 2rem; }
+    .search-box { background: white; padding: 2rem; border-radius: 12px; margin-bottom: 2rem; }
+    .search-input { display: flex; gap: 1rem; flex-wrap: wrap; }
+    .search-input input, .search-input select { flex: 1; min-width: 150px; padding: 0.75rem 1rem; border: 1px solid #e5e7eb; border-radius: 6px; }
+    .champion-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1.5rem; }
+    .champion-card { background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); border-top: 3px solid #2563eb; cursor: pointer; transition: all 0.3s; }
+    .champion-card:hover { transform: translateY(-4px); box-shadow: 0 4px 16px rgba(0,0,0,0.15); border-top: 3px solid #7c3aed; }
+    .champion-image { width: 100%; height: 180px; background: linear-gradient(135deg, #dbeafe, #e0e7ff); display: flex; align-items: center; justify-content: center; font-size: 3rem; }
+    .champion-info { padding: 1.5rem; }
+    .champion-name { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem; }
+    .champion-role { display: inline-block; background: #dbeafe; color: #2563eb; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.85rem; font-weight: 500; margin-bottom: 1rem; }
+    .champion-stats { font-size: 0.85rem; color: #6b7280; line-height: 1.8; }
+    .schedule-table { width: 100%; border-collapse: collapse; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+    .schedule-table th { background: #2563eb; color: white; padding: 1rem; text-align: left; font-weight: 600; }
+    .schedule-table td { padding: 1rem; border-bottom: 1px solid #e5e7eb; }
+    .badge { display: inline-block; padding: 0.4rem 0.8rem; border-radius: 20px; font-size: 0.85rem; font-weight: 500; }
+    .badge-upcoming { background: #dbeafe; color: #2563eb; }
+    .badge-live { background: #fecaca; color: #ef4444; }
+    .badge-finished { background: #d1fae5; color: #10b981; }
+    .team-selector { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem; }
+    .team-btn { padding: 0.75rem 1.5rem; border: 2px solid #e5e7eb; background: white; border-radius: 6px; cursor: pointer; font-weight: 500; }
+    .team-btn.active { border-color: #2563eb; background: #dbeafe; color: #2563eb; }
+    .loading { text-align: center; padding: 2rem; color: #6b7280; }
+    .error { background: #fecaca; color: #991b1b; padding: 1rem; border-radius: 6px; margin: 1rem 0; }
+    .info-box { background: #bfdbfe; color: #1e40af; padding: 1rem; border-radius: 6px; margin: 1rem 0; }
+    h1 { margin-bottom: 2rem; }
+    .op-gg-link { color: #2563eb; text-decoration: underline; cursor: pointer; }
+    
+    /* 모달 스타일 */
+    .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.6); }
+    .modal.active { display: flex; align-items: center; justify-content: center; }
+    .modal-content { background: white; border-radius: 16px; padding: 2.5rem; max-width: 600px; width: 90%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); position: relative; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; }
+    .modal-title { font-size: 2rem; font-weight: 700; color: #1f2937; }
+    .close-btn { background: none; border: none; font-size: 2rem; color: #9ca3af; cursor: pointer; padding: 0; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+    .close-btn:hover { color: #1f2937; }
+    .modal-section { margin-bottom: 2rem; }
+    .modal-section-title { font-size: 1.1rem; font-weight: 600; color: #2563eb; margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.5px; }
+    .synergy-list, .matchup-list { list-style: none; }
+    .synergy-list li, .matchup-list li { padding: 0.75rem 0; border-bottom: 1px solid #e5e7eb; color: #4b5563; }
+    .synergy-list li:before { content: "⚡ "; color: #f59e0b; font-weight: bold; }
+    .easy-matchup:before { content: "✅ "; color: #10b981; font-weight: bold; }
+    .hard-matchup:before { content: "❌ "; color: #ef4444; font-weight: bold; }
+    
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 2rem; }
+    .stat-box { background: #f3f4f6; padding: 1rem; border-radius: 8px; text-align: center; }
+    .stat-label { font-size: 0.9rem; color: #6b7280; margin-bottom: 0.5rem; font-weight: 500; }
+    .stat-value { font-size: 1.3rem; font-weight: 700; color: #2563eb; }
+    
+    .difficulty-easy { color: #10b981; }
+    .difficulty-moderate { color: #f59e0b; }
+    .difficulty-hard { color: #ef4444; }
+  </style>
+</head>
+<body>
+
+<!-- 로그인 페이지 -->
+<div id="login-page" class="page active">
+  <nav class="navbar">
+    <div class="navbar-content">
+      <div class="logo">🎮 LCK Companion</div>
+    </div>
+  </nav>
+  <div class="auth-container">
+    <form class="auth-form" onsubmit="handleLogin(event)">
+      <h1>로그인</h1>
+      <div class="form-group">
+        <label>이메일</label>
+        <input type="email" id="email" required>
+      </div>
+      <div class="form-group">
+        <label>비밀번호</label>
+        <input type="password" id="password" required>
+      </div>
+      <button type="submit" class="btn btn-primary">로그인</button>
+    </form>
+  </div>
+</div>
+
+<!-- 홈 페이지 -->
+<div id="home-page" class="page">
+  <nav class="navbar">
+    <div class="navbar-content">
+      <div class="logo">🎮 LCK Companion</div>
+      <ul class="nav-links">
+        <li><a onclick="changePage('home-page')" class="nav-link active">홈</a></li>
+        <li><a onclick="changePage('champions-page')" class="nav-link">챔피언</a></li>
+        <li><a onclick="changePage('players-page')" class="nav-link">선수</a></li>
+        <li><a onclick="changePage('schedule-page')" class="nav-link">경기</a></li>
+        <li><button class="logout-btn" onclick="logout()">로그아웃</button></li>
+      </ul>
+    </div>
+  </nav>
+  <div class="container">
+    <div class="welcome-card">
+      <h1>👋 환영합니다, <span id="user-name"></span>님!</h1>
+      <p style="font-size: 1.1rem; margin-top: 1rem;">LCK 경기를 더 즐겁게 관람하세요!</p>
+    </div>
+    
+    <div class="home-grid">
+      <div class="feature-card">
+        <div class="feature-icon">⚔️</div>
+        <h3>챔피언 도감</h3>
+        <p>149개 챔피언의 상성을 한눈에 파악하세요</p>
+        <button class="feature-btn" onclick="changePage('champions-page')">챔피언 보기</button>
+      </div>
+      
+      <div class="feature-card">
+        <div class="feature-icon">👥</div>
+        <h3>선수 정보</h3>
+        <p>각 팀의 선수들을 포지션별로 확인하세요</p>
+        <button class="feature-btn" onclick="changePage('players-page')">선수 보기</button>
+      </div>
+      
+      <div class="feature-card">
+        <div class="feature-icon">📅</div>
+        <h3>경기 일정</h3>
+        <p>LCK의 경기 일정과 결과를 확인하세요</p>
+        <button class="feature-btn" onclick="changePage('schedule-page')">경기 보기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 챔피언 페이지 (상성 정보 추가) -->
+<div id="champions-page" class="page">
+  <nav class="navbar">
+    <div class="navbar-content">
+      <div class="logo">🎮 LCK Companion</div>
+      <ul class="nav-links">
+        <li><a onclick="changePage('home-page')" class="nav-link">홈</a></li>
+        <li><a onclick="changePage('champions-page')" class="nav-link active">챔피언</a></li>
+        <li><a onclick="changePage('players-page')" class="nav-link">선수</a></li>
+        <li><a onclick="changePage('schedule-page')" class="nav-link">경기</a></li>
+        <li><button class="logout-btn" onclick="logout()">로그아웃</button></li>
+      </ul>
+    </div>
+  </nav>
+  <div class="container">
+    <h1>⚔️ 챔피언 도감</h1>
+    <div class="search-box">
+      <div class="search-input">
+        <input type="text" id="champion-search" placeholder="챔피언 이름 입력...">
+        <select id="position-filter">
+          <option value="">모든 포지션</option>
+          <option value="Top">Top</option>
+          <option value="Jungle">Jungle</option>
+          <option value="Mid">Mid</option>
+          <option value="ADC">ADC</option>
+          <option value="Support">Support</option>
+        </select>
+        <select id="difficulty-filter">
+          <option value="">모든 난이도</option>
+          <option value="Easy">Easy</option>
+          <option value="Moderate">Moderate</option>
+          <option value="Hard">Hard</option>
+        </select>
+        <button onclick="filterChampions()">검색</button>
+      </div>
+    </div>
+    <div class="champion-grid" id="champions-list"></div>
+  </div>
+</div>
+
+<!-- 팀 페이지 -->
+
+<!-- 선수 페이지 -->
+<div id="players-page" class="page">
+  <nav class="navbar">
+    <div class="navbar-content">
+      <div class="logo">🎮 LCK Companion</div>
+      <ul class="nav-links">
+        <li><a onclick="changePage('home-page')" class="nav-link">홈</a></li>
+        <li><a onclick="changePage('champions-page')" class="nav-link">챔피언</a></li>
+        <li><a onclick="changePage('players-page')" class="nav-link active">선수</a></li>
+        <li><a onclick="changePage('schedule-page')" class="nav-link">경기</a></li>
+        <li><button class="logout-btn" onclick="logout()">로그아웃</button></li>
+      </ul>
+    </div>
+  </nav>
+  <div class="container">
+    <h1>👥 선수 정보</h1>
+    <div id="players-list"></div>
+  </div>
+</div>
+
+<!-- 경기 페이지 -->
+<div id="schedule-page" class="page">
+  <nav class="navbar">
+    <div class="navbar-content">
+      <div class="logo">🎮 LCK Companion</div>
+      <ul class="nav-links">
+        <li><a onclick="changePage('home-page')" class="nav-link">홈</a></li>
+        <li><a onclick="changePage('champions-page')" class="nav-link">챔피언</a></li>
+        <li><a onclick="changePage('players-page')" class="nav-link">선수</a></li>
+        <li><a onclick="changePage('schedule-page')" class="nav-link active">경기</a></li>
+        <li><button class="logout-btn" onclick="logout()">로그아웃</button></li>
+      </ul>
+    </div>
+  </nav>
+  <div class="container">
+    <h1>📅 경기 일정</h1>
+    <div id="opgg-info" class="info-box">
+      ⚡ PandaScore API에서 실시간 LCK 경기 일정을 조회합니다... <a href="https://pandascore.co" target="_blank" class="op-gg-link">PandaScore 방문</a>
+    </div>
+    <table class="schedule-table">
+      <thead>
+        <tr>
+          <th>팀1</th>
+          <th>vs</th>
+          <th>팀2</th>
+          <th>상태</th>
+          <th>결과</th>
+        </tr>
+      </thead>
+      <tbody id="schedule-list">
+        <tr><td colspan="5" class="loading">OP.GG에서 경기 정보를 조회 중입니다...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 챔피언 상세 정보 모달 -->
+<div id="champion-modal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="modal-champion-name"></div>
+        <div style="font-size: 0.9rem; color: #6b7280; margin-top: 0.5rem;" id="modal-korean-name"></div>
+      </div>
+      <button class="close-btn" onclick="closeChampionModal()">&times;</button>
+    </div>
+    
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="stat-label">포지션</div>
+        <div class="stat-value" id="modal-position">-</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">난이도</div>
+        <div class="stat-value" id="modal-difficulty">-</div>
+      </div>
+    </div>
+    
+    <div class="modal-section">
+      <div class="modal-section-title">⚡ 어울리는 조합</div>
+      <ul class="synergy-list" id="modal-synergy"></ul>
+    </div>
+    
+    <div class="modal-section">
+      <div class="modal-section-title">✅ 상대하기 쉬운 챔피언</div>
+      <ul class="matchup-list" id="modal-easy-against">
+        <li class="easy-matchup"></li>
+      </ul>
+    </div>
+    
+    <div class="modal-section">
+      <div class="modal-section-title">❌ 상대하기 어려운 챔피언</div>
+      <ul class="matchup-list" id="modal-hard-against">
+        <li class="hard-matchup"></li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+// 데이터
+let appData = { champions: [], championsDetail: [], teams: [], players: [], matches: [] };
+let currentUser = null;
+let selectedTeam = null;
+
+// 팀 퍼스널 컬러
+const teamColors = {
+  'T1': '#DC143C',
+  'Hanwha Life Esports': '#FF8C00',
+  'Gen.G': '#FFD700',
+  'KT Rolster': '#7851A9',
+  'Nongshim RedForce': '#CC0000',
+  'KIWOOM DRX': '#0052CC',
+  'DiPlus Kia': '#00AA00',
+  'BNK FearX': '#1A1A1A',
+  'DN SOOPers': '#0099FF',
+  'OK Brion': '#0066FF'
+};
+
+// 페이지 로드 시 데이터 초기화
+window.addEventListener('load', async () => {
+  await loadStaticData();
+  await loadChampionDetails();
+  await loadOpGGData();
+});
+
+async function loadStaticData() {
+  try {
+    console.log("📂 팀/선수 데이터 로드 중...");
+    const response = await fetch('lck_data.json');
+    if (response.ok) {
+      const data = await response.json();
+      appData.teams = data.teams || [];
+      appData.players = data.players || [];
+      console.log("✅ 팀/선수 데이터 로드 완료");
+      console.log(`  - 팀: ${appData.teams.length}개`);
+      console.log(`  - 선수: ${appData.players.length}명`);
+    }
+  } catch (e) {
+    console.error("❌ 팀/선수 데이터 로드 실패:", e);
+  }
+}
+
+async function loadChampionDetails() {
+  try {
+    console.log("📊 챔피언 데이터 로드 중...");
+    const response = await fetch('champions.json');
+    if (response.ok) {
+      const data = await response.json();
+      appData.championsDetail = data.champions || [];
+      appData.champions = data.champions.map(c => ({
+        name: c.name,
+        role: c.position,
+        difficulty: c.difficulty,
+        image_url: c.image_url,
+        tier: '메타',
+        pick_rate: Math.floor(Math.random() * 30) + 5,
+        win_rate: Math.floor(Math.random() * 15) + 45
+      }));
+      console.log("✅ 챔피언 데이터 로드 완료");
+      console.log(`  - 챔피언: ${appData.champions.length}개`);
+    } else {
+      console.error("❌ champions.json 로드 실패: HTTP", response.status);
+    }
+  } catch (e) {
+    console.error("❌ 챔피언 데이터 로드 실패:", e);
+  }
+}
+
+async function loadOpGGData() {
+  try {
+    console.log("🌐 LCK 경기 일정 로드 중...");
+    
+    // 서버의 /api/matches 엔드포인트에서 데이터 가져오기
+    const response = await fetch('/api/matches');
+    if (response.ok) {
+      const matches = await response.json();
+      appData.matches = matches.map((m, idx) => ({
+        id: idx,
+        team1: m.team1,
+        team2: m.team2,
+        status: m.status,
+        result: m.result,
+        date: new Date(m.scheduled_at).toLocaleDateString('ko-KR')
+      }));
+      console.log(`✅ LCK 경기 일정 로드 완료 (${appData.matches.length}경기)`);
+    } else {
+      throw new Error('API 응답 오류');
+    }
+    renderSchedule();
+  } catch (e) {
+    console.error("❌ 경기 일정 로드 실패:", e);
+    // 오류 발생 시 기본 메시지만 표시
+    appData.matches = [];
+    renderSchedule();
+  }
+}
+
+function getDummyMatches() {
+  return [
+    { id: 1, team1: "T1", team2: "DRX", status: "finished", result: "T1 2-1", date: "2026-03-01" },
+    { id: 2, team1: "KT Rolster", team2: "Gen.G", status: "finished", result: "KT 2-0", date: "2026-03-02" },
+    { id: 3, team1: "Nongshim RedForce", team2: "Kwangdong Freecs", status: "upcoming", result: "-", date: "2026-03-03" },
+  ];
+}
+
+function handleLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('email').value;
+  currentUser = { email, name: email.split('@')[0] };
+  document.getElementById('user-name').textContent = currentUser.name;
+  changePage('home-page');
+}
+
+function logout() {
+  currentUser = null;
+  changePage('login-page');
+}
+
+function changePage(pageId) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(pageId).classList.add('active');
+  
+  // 네비게이션 활성화
+  document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
+  document.querySelector(`a[onclick="changePage('${pageId}')"]`)?.classList.add('active');
+  
+  if (pageId === 'champions-page') renderChampions();
+  else if (pageId === 'players-page') renderPlayers();
+  else if (pageId === 'schedule-page') renderSchedule();
+}
+
+function renderChampions() {
+  const search = document.getElementById('champion-search')?.value || '';
+  const posFilter = document.getElementById('position-filter')?.value || '';
+  const diffFilter = document.getElementById('difficulty-filter')?.value || '';
+  
+  let filtered = appData.champions.filter(c => {
+    const matchesSearch = c.name.toLowerCase().includes(search.toLowerCase());
+    const matchesPos = !posFilter || (c.role && c.role.includes(posFilter));
+    const matchesDiff = !diffFilter || c.difficulty === diffFilter;
+    return matchesSearch && matchesPos && matchesDiff;
+  });
+  
+  const html = filtered.length > 0 
+    ? filtered.map(c => `
+        <div class="champion-card" onclick="showChampionDetail('${c.name}')">
+          <div class="champion-image">
+            ${c.image_url ? `<img src="${c.image_url}" alt="${c.name}" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.style.display='none'">` : '⚔️'}
+          </div>
+          <div class="champion-info">
+            <div class="champion-name">${c.name}</div>
+            <span class="champion-role">${c.role}</span>
+            <div class="champion-stats">
+              <div>티어: ${c.tier}</div>
+              <div>난이도: <span class="difficulty-${c.difficulty.toLowerCase()}">${c.difficulty}</span></div>
+              <div>픽률: ${c.pick_rate}%</div>
+              <div>승률: ${c.win_rate}%</div>
+            </div>
+          </div>
+        </div>
+      `).join('')
+    : '<div style="grid-column: 1/-1; text-align: center; padding: 3rem; color: #9ca3af;">검색 결과가 없습니다.</div>';
+  document.getElementById('champions-list').innerHTML = html;
+}
+
+function filterChampions() {
+  renderChampions();
+}
+
+function showChampionDetail(champName) {
+  // 상성 데이터에서 찾기
+  const detail = appData.championsDetail.find(c => c.name === champName);
+  
+  if (!detail) {
+    alert('상세 정보를 찾을 수 없습니다.');
+    return;
+  }
+  
+  // 모달 데이터 채우기
+  document.getElementById('modal-champion-name').textContent = detail.name;
+  document.getElementById('modal-korean-name').textContent = detail.korean_name;
+  document.getElementById('modal-position').textContent = detail.position;
+  document.getElementById('modal-difficulty').innerHTML = 
+    `<span class="difficulty-${detail.difficulty.toLowerCase()}">${detail.difficulty}</span>`;
+  
+  // 어울리는 조합
+  document.getElementById('modal-synergy').innerHTML = 
+    detail.synergy.map(s => `<li>${s}</li>`).join('');
+  
+  // 상대하기 쉬운 챔피언
+  document.getElementById('modal-easy-against').innerHTML = 
+    detail.easy_against.map(e => `<li class="easy-matchup">${e}</li>`).join('');
+  
+  // 상대하기 어려운 챔피언
+  document.getElementById('modal-hard-against').innerHTML = 
+    detail.hard_against.map(h => `<li class="hard-matchup">${h}</li>`).join('');
+  
+  // 모달 표시
+  document.getElementById('champion-modal').classList.add('active');
+}
+
+function closeChampionModal() {
+  document.getElementById('champion-modal').classList.remove('active');
+}
+
+function renderTeams() {
+  let html = '';
+  
+  // 팀별로 선수 그룹화
+  const playersByTeam = {};
+  appData.players.forEach(p => {
+    if (!playersByTeam[p.team]) {
+      playersByTeam[p.team] = [];
+    }
+    playersByTeam[p.team].push(p);
+  });
+  
+  // 포지션 순서
+  const positionOrder = { 'Top': 1, 'Jungle': 2, 'Mid': 3, 'ADC': 4, 'Support': 5 };
+  
+  // 각 팀별 섹션 생성
+  appData.teams.forEach(t => {
+    const teamName = t.name;
+    const teamPlayers = playersByTeam[teamName] || [];
+    const color = teamColors[teamName] || '#6b7280';
+    
+    // 선수를 포지션 순서대로 정렬
+    const sortedPlayers = teamPlayers.sort((a, b) => 
+      (positionOrder[a.position] || 999) - (positionOrder[b.position] || 999)
+    );
+    
+    html += `
+      <div style="margin-bottom: 2.5rem; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
+        <div style="background: linear-gradient(135deg, ${color}, ${color}dd); color: white; padding: 1.5rem; display: flex; align-items: center; gap: 1rem;">
+          <div style="font-size: 2.5rem;">${t.logo}</div>
+          <div>
+            <div style="font-weight: bold; font-size: 1.2rem;">${teamName}</div>
+            <div style="font-size: 0.9rem; opacity: 0.9;">${t.description}</div>
+          </div>
+        </div>
+        <div style="padding: 2rem;">
+          <div style="display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem;">
+            ${sortedPlayers.map(p => `
+              <div style="flex: 0 1 auto; min-width: 120px; background: linear-gradient(135deg, ${color}15, ${color}25); padding: 1rem; border-radius: 8px; border-left: 3px solid ${color}; text-align: center;">
+                <div style="font-weight: 600; margin-bottom: 0.3rem; color: #1f2937;">${p.name}</div>
+                <div style="font-size: 0.8rem; color: #6b7280; background: white; padding: 0.3rem 0.6rem; border-radius: 4px; display: inline-block; margin-top: 0.5rem;">${p.position}</div>
+              </div>
+            `).join('')}
+          </div>
+          <div style="display: flex; gap: 2rem; font-size: 0.9rem; color: #6b7280; padding-top: 1rem; border-top: 1px solid #e5e7eb;">
+            <div><strong>창립:</strong> ${t.founded}</div>
+            <div><strong>기록:</strong> ${t.history}</div>
+          </div>
+        </div>
+      </div>
+    `;
+  });
+  
+  document.getElementById('teams-list').innerHTML = html;
+}
+
+function renderPlayers() {
+  let html = '';
+  
+  // 팀별로 선수 그룹화
+  const playersByTeam = {};
+  appData.players.forEach(p => {
+    if (!playersByTeam[p.team]) {
+      playersByTeam[p.team] = [];
+    }
+    playersByTeam[p.team].push(p);
+  });
+  
+  // 포지션 순서
+  const positionOrder = { 'Top': 1, 'Jungle': 2, 'Mid': 3, 'ADC': 4, 'Support': 5 };
+  
+  // 각 팀별 섹션 생성
+  appData.teams.forEach(team => {
+    const teamName = team.name;
+    const teamPlayers = playersByTeam[teamName] || [];
+    const color = teamColors[teamName] || '#6b7280';
+    
+    if (teamPlayers.length > 0) {
+      const sortedPlayers = teamPlayers.sort((a, b) => 
+        (positionOrder[a.position] || 999) - (positionOrder[b.position] || 999)
+      );
+      
+      html += `
+        <div style="margin-bottom: 2.5rem; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
+          <div style="background: linear-gradient(135deg, ${color}, ${color}dd); color: white; padding: 1.5rem; display: flex; align-items: center; gap: 1rem;">
+            <div style="font-size: 2.5rem;">${team.logo}</div>
+            <div style="flex: 1;">
+              <div style="font-weight: bold; font-size: 1.2rem;">${teamName}</div>
+              <div style="font-size: 0.9rem; opacity: 0.9;">${team.description}</div>
+            </div>
+          </div>
+          <div style="padding: 2rem;">
+            <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: nowrap;">
+              ${sortedPlayers.map(p => `
+                <div style="flex: 1; min-width: 0; background: linear-gradient(135deg, ${color}15, ${color}25); padding: 1.5rem; border-radius: 8px; border-left: 3px solid ${color}; text-align: center;">
+                  <div style="font-weight: 700; margin-bottom: 0.5rem; color: #1f2937; font-size: 1rem; word-break: break-word;">${p.name}</div>
+                  <div style="font-size: 0.75rem; color: #6b7280; background: white; padding: 0.4rem 0.8rem; border-radius: 4px; display: inline-block; margin-top: 0.5rem; font-weight: 500;">${p.position}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+  });
+  
+  document.getElementById('players-list').innerHTML = html;
+}
+
+function renderSchedule() {
+  const html = appData.matches.map(m => {
+    const badgeClass = m.status === 'upcoming' ? 'badge-upcoming' : 
+                       m.status === 'live' ? 'badge-live' : 'badge-finished';
+    return `
+      <tr>
+        <td>${m.team1}</td>
+        <td>vs</td>
+        <td>${m.team2}</td>
+        <td><span class="badge ${badgeClass}">${m.status === 'upcoming' ? '예정' : m.status === 'live' ? '진행중' : '종료'}</span></td>
+        <td>${m.result}</td>
+      </tr>
+    `;
+  }).join('');
+  document.getElementById('schedule-list').innerHTML = html;
+}
+
+// 모달 외부 클릭시 닫기
+window.onclick = function(event) {
+  const modal = document.getElementById('champion-modal');
+  if (event.target === modal) {
+    closeChampionModal();
+  }
+}
+
+// 검색창 Enter 키 지원
+document.addEventListener('DOMContentLoaded', function() {
+  const searchInput = document.getElementById('champion-search');
+  if (searchInput) {
+    searchInput.addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') filterChampions();
+    });
+  }
+});
+</script>
+</body>
+</html>
