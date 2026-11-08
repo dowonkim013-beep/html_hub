@@ -1,0 +1,1407 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>TERALIS 도시 지형 편집기</title>
+<style>
+  :root{
+    --bg:#eef3f1; --panel:rgba(255,255,255,.92); --line:#d5dfdb; --ink:#1d2b27; --sub:#5d6f69;
+    --accent:#1f8a5b; --accent-soft:#e3f3ea; --danger:#c8493a;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+    font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;font-size:14px}
+  #viewport{position:fixed;inset:0}
+  #viewport canvas{display:block;touch-action:none}
+  .panel{position:fixed;background:var(--panel);backdrop-filter:blur(8px);border:1px solid var(--line);
+    border-radius:12px;box-shadow:0 4px 18px rgba(20,40,30,.08)}
+  button,.btn,select{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;
+    padding:6px 10px;cursor:pointer;white-space:nowrap;line-height:1.2}
+  button:hover,.btn:hover{border-color:#a9bdb5}
+  button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.active kbd{color:#d8f5e6;border-color:#6cc59a}
+  kbd{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--sub);border:1px solid var(--line);
+    border-radius:4px;padding:0 4px;margin-left:4px}
+  #topbar{top:10px;left:10px;right:10px;display:flex;gap:8px;align-items:center;padding:8px 10px;flex-wrap:wrap}
+  .brand{font-weight:800;letter-spacing:.04em;color:var(--accent);margin-right:6px}
+  .brand span{font-weight:600;color:var(--ink);letter-spacing:0;margin-left:4px}
+  .group{display:flex;gap:4px;align-items:center;padding-left:8px;border-left:1px solid var(--line)}
+  .sun{display:flex;align-items:center;gap:6px;color:var(--sub)}
+  .sun input{width:110px;accent-color:#e3a21a}
+  #palette{top:var(--top,72px);left:10px;width:200px;max-height:calc(100% - var(--top,72px) - 58px);overflow:auto;padding:10px}
+  #palette h3{margin:4px 2px 8px;font-size:12px;color:var(--sub);font-weight:700;letter-spacing:.05em}
+  .cat{font-size:11px;color:var(--sub);margin:10px 2px 4px}
+  .blk{display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin-bottom:4px;padding:6px 8px}
+  .blk .chip{width:18px;height:18px;border-radius:4px;border:1px solid rgba(0,0,0,.2);flex:none}
+  .blk .chip.air{background:repeating-linear-gradient(45deg,#fff 0 3px,#dfe7e4 3px 6px)}
+  .blk .nm{flex:1}
+  .blk.sel{background:var(--accent-soft);border-color:var(--accent);font-weight:700}
+  #stats{font-size:12px;color:var(--sub);line-height:1.7}
+  #stats b{color:var(--ink)}
+  #stats .row{display:flex;align-items:center;gap:6px}
+  #stats .row i{width:10px;height:10px;border-radius:2px;display:inline-block}
+  #stats .row span:last-child{margin-left:auto;color:var(--ink)}
+  #status{left:220px;right:10px;bottom:10px;padding:7px 12px;display:flex;gap:16px;align-items:center;font-size:12px;color:var(--sub);flex-wrap:wrap}
+  #status b{color:var(--ink)}
+  #hint{margin-left:auto}
+  #help{top:var(--top,72px);right:10px;width:290px;padding:12px 14px;font-size:12.5px;line-height:1.65;display:none}
+  #help.show{display:block}
+  #help h4{margin:0 0 6px;font-size:13px}
+  #help ul{margin:0 0 6px;padding-left:16px}
+  #toast{position:fixed;left:50%;top:76px;transform:translateX(-50%);background:#1d2b27;color:#fff;padding:7px 14px;border-radius:8px;
+    font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
+  #toast.show{opacity:.92}
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:15px}
+  button.primary{background:#e8590c;border-color:#e8590c;color:#fff;font-weight:700}
+  button.primary:hover{background:#d9480f;border-color:#d9480f}
+  #results{top:var(--top,72px);right:10px;width:340px;max-height:calc(100% - var(--top,72px) - 58px);overflow:auto;padding:12px;display:none}
+  #results.show{display:block}
+  .rhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+  .rhead b{font-size:14px}
+  .rhead button{padding:2px 9px}
+  .rsub{font-size:11.5px;color:var(--sub);margin-bottom:8px}
+  .stale{background:#fff4e6;border:1px solid #ffc078;border-radius:8px;padding:7px 8px;font-size:12px;margin-bottom:8px;
+    display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .stale[hidden]{display:none}
+  .card{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;cursor:pointer;background:#fff}
+  .card.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+  .ctop{display:flex;align-items:center;gap:8px}
+  .rank{width:20px;height:20px;border-radius:50%;background:#eef2f0;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+  .gname{font-weight:700;flex:1}
+  .score{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+  .score small{font-size:11px;color:var(--sub);font-weight:600;margin-left:1px}
+  .bar{height:6px;background:#eef2f0;border-radius:3px;margin:6px 0;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:3px}
+  .verdict{font-size:12px;color:var(--sub)}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;margin-right:6px;color:#fff}
+  .crit{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
+  .crow{display:grid;grid-template-columns:1fr auto 48px;gap:8px;align-items:center;font-size:12px;margin:3px 0}
+  .crow .v{color:var(--sub);font-variant-numeric:tabular-nums;text-align:right}
+  .crow.pot{font-weight:700}
+  .mini{height:5px;background:#eef2f0;border-radius:3px;overflow:hidden}
+  .mini i{display:block;height:100%}
+  .reason{font-size:12px;color:#495057;margin-top:6px;line-height:1.55}
+  details#assump{margin-top:4px;font-size:12px}
+  details#assump summary{cursor:pointer;font-weight:700;color:var(--ink);padding:4px 0}
+  .srow{display:grid;grid-template-columns:1fr 92px;gap:6px;align-items:center;margin:5px 0}
+  .srow small{display:block;color:var(--sub);font-size:10.5px}
+  .srow input,.srow select{width:100%;padding:4px 6px;font:inherit;border:1px solid var(--line);border-radius:6px;background:#fff}
+  .legend{font-size:11px;color:var(--sub);margin:6px 0 2px}
+  .grad{height:8px;border-radius:4px;margin:3px 0;background:linear-gradient(90deg,#4c6ef5,#fcc419,#f76707)}
+  .legend .ends{display:flex;justify-content:space-between}
+  .method{font-size:11px;color:var(--sub);line-height:1.55;margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+  @media (max-width:760px){
+    #topbar{top:6px;left:6px;right:6px;padding:6px;gap:5px;flex-wrap:nowrap;overflow-x:auto}
+    .brand span{display:none}
+    kbd{display:none}
+    #palette{top:auto;bottom:44px;left:6px;right:6px;width:auto;max-height:none;padding:6px;display:flex;gap:4px;overflow-x:auto}
+    #palette h3,#palette .cat,#stats,#statsTitle{display:none}
+    #blocks{display:flex;gap:4px;flex-wrap:nowrap}
+    .blk{width:auto;margin:0;flex:none}
+    #status{left:6px;right:6px;bottom:6px;gap:10px}
+    #hint{display:none}
+    #help{top:60px;right:6px;left:6px;width:auto}
+    #results{top:56px;left:6px;right:6px;width:auto;bottom:96px;max-height:none}
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="loading">3D 엔진 불러오는 중… (인터넷 연결 필요)</div>
+<div id="viewport"></div>
+
+<header id="topbar" class="panel">
+  <div class="brand">TERALIS<span>도시 지형 편집기</span></div>
+  <div class="group">
+    <button id="analyzeBtn" class="primary" title="지금 지형을 입력해 발전기별 추천 점수 계산 (Enter)">입력 · 분석 ▶</button>
+  </div>
+  <div class="group" id="tools">
+    <button data-tool="build" class="active" title="블록 쌓기 (B)">쌓기<kbd>B</kbd></button>
+    <button data-tool="erase" title="블록 지우기 (E)">지우기<kbd>E</kbd></button>
+    <button data-tool="paint" title="블록 재료 바꾸기 (P)">칠하기<kbd>P</kbd></button>
+  </div>
+  <div class="group">
+    <button id="boxToggle" title="두 점을 찍어 직육면체로 한 번에 채우기 (X)">상자 모드<kbd>X</kbd></button>
+  </div>
+  <div class="group">
+    <button id="undo" title="되돌리기 (Ctrl+Z)">↶</button>
+    <button id="redo" title="다시 실행 (Ctrl+Y)">↷</button>
+  </div>
+  <div class="group">
+    <select id="preset" title="미리 만든 장면 불러오기">
+      <option value="">장면 불러오기…</option>
+      <optgroup label="도시 기본">
+        <option value="empty">빈 땅</option>
+        <option value="overpass">고가도로</option>
+        <option value="city">빌딩숲</option>
+        <option value="river">하천변</option>
+      </optgroup>
+      <optgroup label="발전기별 유리한 지형">
+        <option value="campus">☀️ 대학 캠퍼스 (KAIST 스타일)</option>
+        <option value="coast">🌀 해안 방파제</option>
+        <option value="waterfall">💧 폭포 계곡</option>
+        <option value="station">🚗 역 앞 교차로</option>
+        <option value="datacenter">🔥 데이터센터</option>
+      </optgroup>
+    </select>
+  </div>
+  <div class="group">
+    <button id="resetView" title="시점 초기화 (R)">시점</button>
+    <button id="topView" title="위에서 보기 (T)">위에서</button>
+  </div>
+  <div class="group sun" title="태양 위치 — 그림자 확인용">
+    ☀ <input type="range" id="sun" min="6" max="18" step="0.25" value="13"><span id="sunLabel">13:00</span>
+  </div>
+  <div class="group">
+    <button id="save" title="JSON 파일로 저장">저장</button>
+    <label class="btn" title="저장한 JSON 불러오기">불러오기<input type="file" id="load" accept=".json,application/json" hidden></label>
+    <button id="helpBtn" title="조작법">?</button>
+  </div>
+</header>
+
+<aside id="palette" class="panel">
+  <h3>블록</h3>
+  <div id="blocks"></div>
+  <h3 id="statsTitle" style="margin-top:14px">현재 지형</h3>
+  <div id="stats"></div>
+</aside>
+
+<div id="help" class="panel">
+  <h4>조작법</h4>
+  <ul>
+    <li><b>클릭</b>: 선택한 도구 실행 (쌓기/지우기/칠하기)</li>
+    <li><b>Shift + 클릭</b>: 바로 지우기</li>
+    <li><b>왼쪽 드래그</b>: 회전 · <b>오른쪽 드래그</b>: 이동 · <b>휠</b>: 확대/축소</li>
+    <li><b>상자 모드</b>: 첫 점 클릭 → 두 번째 점 클릭으로 직육면체 채우기 (Esc 취소)</li>
+    <li><b>1~0</b>: 블록 선택 · <b>B/E/P</b>: 도구 · <b>X</b>: 상자 모드</li>
+    <li><b>Ctrl+Z / Ctrl+Y</b>: 되돌리기 / 다시 실행</li>
+    <li><b>휴대폰</b>: 탭=실행, 한 손가락=회전, 두 손가락=확대·이동</li>
+  </ul>
+  <h4>규칙</h4>
+  <ul>
+    <li>블록 1개 = 1m × 1m × 1m, 작업 공간 40 × 40m, 높이 24m</li>
+    <li>북쪽은 화면의 '북' 표시 방향, 태양은 남쪽 하늘을 지나감</li>
+    <li>작업 내용은 이 브라우저에 자동 저장됨</li>
+  </ul>
+</div>
+
+<aside id="results" class="panel">
+  <div class="rhead"><b>발전기 추천 결과</b><button id="closeResults" title="닫기">×</button></div>
+  <div class="rsub">카드를 누르면 설치 후보 위치가 3D 지형에 표시돼요.</div>
+  <div class="stale" id="staleNote" hidden><span>지형이 바뀌었어요.</span><button id="reanalyze">다시 분석</button></div>
+  <div id="legend"></div>
+  <div id="cards"></div>
+  <details id="assump">
+    <summary>가정값 (지형에서 알 수 없는 환경 입력)</summary>
+    <div id="settings"></div>
+    <button id="reanalyze2" style="width:100%;margin-top:6px">이 값으로 다시 분석</button>
+  </details>
+  <div class="method">
+    <b>점수 = 발전 잠재량 × (0.5 + 0.5 × 입지 기준 평균)</b><br>
+    발전 잠재량은 물리 공식으로 계산한 연간 발전량을 로그 척도로 바꾼 값입니다(연 100kWh = 0점, 1GWh = 100점). 입지 기준은 발전기마다 다르며 각각 0~100점입니다. 입지가 좋아도 발전량이 작으면 점수가 낮게 나오도록 곱셈으로 묶었어요.
+    60점 이상 추천, 35~59점 검토, 34점 이하 비추천. 가구 환산은 월 300kWh(연 3,600kWh) 기준입니다.
+  </div>
+</aside>
+
+<footer id="status" class="panel">
+  <span>위치 <b id="coord">—</b></span>
+  <span>도구 <b id="curTool">쌓기</b></span>
+  <span>블록 <b id="curBlock">콘크리트</b></span>
+  <span id="hint">클릭: 실행 · 드래그: 회전 · 휠: 확대</span>
+</footer>
+<div id="toast"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+document.getElementById('loading').remove();
+
+/* ---------------- 기본 설정 ---------------- */
+const W = 40, D = 40, H = 24;              // x(동서), z(남북), y(높이)
+const STORE_KEY = 'teralis-terrain-v1';
+
+const MATERIALS = [
+  { id:'soil',     name:'흙',            color:0x8b6b4a, cat:'지형' },
+  { id:'grass',    name:'잔디',          color:0x6aa84f, cat:'지형' },
+  { id:'rock',     name:'암석',          color:0x80848a, cat:'지형' },
+  { id:'concrete', name:'콘크리트',      color:0xc4c4bb, cat:'건축 자재' },
+  { id:'glass',    name:'유리',          color:0xa8dcf5, opacity:0.42, cat:'건축 자재' },
+  { id:'steel',    name:'철골',          color:0x5d6a78, metal:true, cat:'건축 자재' },
+  { id:'brick',    name:'벽돌',          color:0xa65a42, cat:'건축 자재' },
+  { id:'asphalt',  name:'아스팔트(도로)', color:0x3c3c42, cat:'도시 시설' },
+  { id:'sidewalk', name:'보도',          color:0xd8cdb4, cat:'도시 시설' },
+  { id:'vent',     name:'환기구(열원)',  color:0xe07b39, emissive:0x6a2600, cat:'도시 시설' },
+  { id:'water',    name:'물',            color:0x3b82f6, opacity:0.62, plain:true, cat:'자연' },
+];
+const M = Object.fromEntries(MATERIALS.map((m,i)=>[m.id,i]));
+const AIR = -1;
+
+const key = (x,y,z) => (y*D + z)*W + x;
+const dec = k => { const x = k % W; const r = (k - x)/W; const z = r % D; const y = (r - z)/D; return [x,y,z]; };
+const inb = (x,y,z) => x>=0 && x<W && z>=0 && z<D && y>=0 && y<H;
+
+let world = new Map();                     // key -> material index
+
+/* ---------------- 렌더러 / 장면 ---------------- */
+const host = document.getElementById('viewport');
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+host.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xd4e6ee);
+scene.fog = new THREE.Fog(0xd4e6ee, 120, 260);
+
+const camera = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 0.1, 600);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.12;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.minDistance = 8; controls.maxDistance = 180;
+controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+
+function resetView(){
+  const f = camera.aspect < 1 ? 1.9 : 1;      // 세로 화면(휴대폰)은 더 멀리서
+  camera.position.set(W/2 + 38*f, 40*f, D/2 + 46*f);
+  controls.target.set(W/2, 3, D/2);
+  controls.update();
+}
+function topView(){
+  camera.position.set(W/2, camera.aspect < 1 ? 140 : 78, D/2 + 0.01);
+  controls.target.set(W/2, 0, D/2);
+  controls.update();
+}
+resetView();
+
+scene.add(new THREE.HemisphereLight(0xeaf4ff, 0x8a8f7a, 0.85));
+const sun = new THREE.DirectionalLight(0xfff3dd, 1.9);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left:-38, right:38, top:38, bottom:-38, near:1, far:220 });
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.03;
+sun.target.position.set(W/2, 0, D/2);
+scene.add(sun, sun.target);
+
+// 태양: 6시 동(+x) → 12시 남(+z) → 18시 서(-x)
+function setSun(h){
+  const az = (h - 12) / 6 * (Math.PI/2);
+  const el = Math.max(0.08, (62*Math.PI/180) * Math.cos(az));
+  const dir = new THREE.Vector3(-Math.sin(az)*Math.cos(el), Math.sin(el), Math.cos(az)*Math.cos(el));
+  sun.position.copy(sun.target.position).addScaledVector(dir, 90);
+  const hh = Math.floor(h), mm = Math.round((h-hh)*60);
+  document.getElementById('sunLabel').textContent = `${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')}`;
+}
+setSun(13);
+
+// 바닥(작업 공간 밖)
+const outer = new THREE.Mesh(new THREE.PlaneGeometry(400,400), new THREE.MeshStandardMaterial({ color:0xc9d6cf, roughness:1 }));
+outer.rotation.x = -Math.PI/2; outer.position.set(W/2, -0.02, D/2); outer.receiveShadow = true;
+scene.add(outer);
+
+// 작업 공간 바닥 + 격자 (클릭 판정용)
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ color:0xe4ebe6, roughness:1 }));
+ground.rotation.x = -Math.PI/2; ground.position.set(W/2, 0, D/2); ground.receiveShadow = true;
+scene.add(ground);
+const grid = new THREE.GridHelper(W, W, 0x9fb2aa, 0xbccbc4);
+grid.position.set(W/2, 0.01, D/2);
+scene.add(grid);
+
+// 방위 표시
+function label(text, x, z, color='#1d2b27'){
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(64,64,52,0,Math.PI*2); g.fill();
+  g.fillStyle = color; g.font = 'bold 64px sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillText(text, 64, 68);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(c) }));
+  s.scale.set(3.2,3.2,1); s.position.set(x, 1.5, z); s.renderOrder = 5;
+  scene.add(s);
+}
+label('북', W/2, -4, '#c8493a'); label('남', W/2, D+4); label('동', W+4, D/2); label('서', -4, D/2);
+
+/* ---------------- 블록 메쉬 (재료별 InstancedMesh) ---------------- */
+function blockTexture(plain){
+  const c = document.createElement('canvas'); c.width = c.height = 32;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0,0,32,32);
+  if (!plain){
+    g.fillStyle = '#c9c9c9'; g.fillRect(0,0,32,2); g.fillRect(0,30,32,2); g.fillRect(0,0,2,32); g.fillRect(30,0,2,32);
+    g.fillStyle = 'rgba(0,0,0,.035)';
+    for (let i=0;i<40;i++) g.fillRect(2+Math.random()*28|0, 2+Math.random()*28|0, 2, 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; t.anisotropy = 4;
+  return t;
+}
+const texEdge = blockTexture(false), texPlain = blockTexture(true);
+const boxGeo = new THREE.BoxGeometry(1,1,1);
+const dummy = new THREE.Object3D();
+
+const mats = MATERIALS.map(m => new THREE.MeshStandardMaterial({
+  color: m.color, map: m.plain ? texPlain : texEdge,
+  transparent: !!m.opacity, opacity: m.opacity ?? 1, depthWrite: !m.opacity,
+  roughness: m.metal ? 0.45 : (m.id==='glass'||m.id==='water' ? 0.15 : 0.9),
+  metalness: m.metal ? 0.55 : 0, emissive: m.emissive ?? 0x000000
+}));
+const meshes = MATERIALS.map((m,i) => makeMesh(i, 1024));
+function makeMesh(i, cap){
+  const mesh = new THREE.InstancedMesh(boxGeo, mats[i], cap);
+  mesh.count = 0;
+  mesh.castShadow = MATERIALS[i].id !== 'water';
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  mesh.userData = { mat:i, keys:[] };
+  scene.add(mesh);
+  return mesh;
+}
+function ensureCap(i, n){
+  if (meshes[i].instanceMatrix.count >= n) return;
+  let cap = meshes[i].instanceMatrix.count;
+  while (cap < n) cap *= 2;
+  scene.remove(meshes[i]); meshes[i].dispose();
+  meshes[i] = makeMesh(i, cap);
+}
+
+let needRebuild = false;
+let worldVersion = 0;
+function scheduleRebuild(){ needRebuild = true; worldVersion++; }
+function rebuild(){
+  needRebuild = false;
+  const lists = MATERIALS.map(() => []);
+  for (const [k,v] of world) lists[v].push(k);
+  lists.forEach((arr, i) => {
+    ensureCap(i, arr.length);
+    const mesh = meshes[i];
+    for (let j=0;j<arr.length;j++){
+      const [x,y,z] = dec(arr[j]);
+      dummy.position.set(x+0.5, y+0.5, z+0.5); dummy.updateMatrix();
+      mesh.setMatrixAt(j, dummy.matrix);
+    }
+    mesh.userData.keys = arr;
+    mesh.count = arr.length;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  });
+  updateStats();
+  autosave();
+  if (typeof onWorldChanged === 'function') onWorldChanged();
+}
+
+/* ---------------- 상태 / UI ---------------- */
+let tool = 'build';
+let curMat = M.concrete;
+let boxMode = false;
+let anchor = null;                          // 상자 모드 첫 점
+
+const TOOL_NAMES = { build:'쌓기', erase:'지우기', paint:'칠하기' };
+const $ = id => document.getElementById(id);
+
+function setTool(t){
+  tool = t; anchor = null;
+  document.querySelectorAll('#tools button').forEach(b => b.classList.toggle('active', b.dataset.tool===t));
+  $('curTool').textContent = TOOL_NAMES[t] + (boxMode ? ' (상자)' : '');
+  renderPalette();
+  updateGhost(lastHit);
+}
+function setMat(i){
+  if (i === AIR){ setTool('erase'); return; }
+  curMat = i;
+  if (tool === 'erase') setTool('build');
+  $('curBlock').textContent = MATERIALS[i].name;
+  renderPalette();
+  updateGhost(lastHit);
+}
+function setBox(on){
+  boxMode = on; anchor = null;
+  $('boxToggle').classList.toggle('active', on);
+  $('curTool').textContent = TOOL_NAMES[tool] + (on ? ' (상자)' : '');
+  updateGhost(lastHit);
+}
+
+function renderPalette(){
+  const el = $('blocks'); el.innerHTML = '';
+  let lastCat = '';
+  const items = [...MATERIALS.map((m,i)=>({ ...m, idx:i })), { id:'air', name:'공기 (빈칸)', idx:AIR, cat:'자연' }];
+  items.forEach((m, n) => {
+    if (m.cat !== lastCat){ const c = document.createElement('div'); c.className='cat'; c.textContent = m.cat; el.appendChild(c); lastCat = m.cat; }
+    const b = document.createElement('button');
+    const selected = m.idx === AIR ? tool === 'erase' : (tool !== 'erase' && curMat === m.idx);
+    b.className = 'blk' + (selected ? ' sel' : '');
+    const hex = m.idx === AIR ? '' : '#' + m.color.toString(16).padStart(6,'0');
+    const keyLabel = n < 10 ? (n+1)%10 : '';
+    b.innerHTML = `<span class="chip ${m.idx===AIR?'air':''}" style="${hex?`background:${hex};opacity:${m.opacity?0.75:1}`:''}"></span><span class="nm">${m.name}</span>${keyLabel!==''?`<kbd>${keyLabel}</kbd>`:''}`;
+    b.title = m.idx === AIR ? '공기 = 빈칸. 선택하면 지우기 도구가 됩니다' : m.name;
+    b.onclick = () => setMat(m.idx);
+    el.appendChild(b);
+  });
+}
+
+function updateStats(){
+  const counts = MATERIALS.map(()=>0);
+  let maxY = 0;
+  for (const [k,v] of world){ counts[v]++; const y = Math.floor(k / (W*D)); if (y+1 > maxY) maxY = y+1; }
+  const total = world.size;
+  let html = `<div>전체 <b>${total.toLocaleString()}</b>개 (= ${total.toLocaleString()} m³)</div><div>최고 높이 <b>${maxY}</b> m</div>`;
+  MATERIALS.forEach((m,i) => { if (counts[i]) html += `<div class="row"><i style="background:#${m.color.toString(16).padStart(6,'0')}"></i><span>${m.name}</span><span>${counts[i].toLocaleString()}</span></div>`; });
+  $('stats').innerHTML = html;
+}
+
+let toastTimer;
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove('show'), 1600); }
+
+/* ---------------- 되돌리기 ---------------- */
+const undoStack = [], redoStack = [];
+function commit(changes){                   // changes: [key, before, after]
+  if (!changes.length) return;
+  undoStack.push({ type:'diff', changes });
+  if (undoStack.length > 150) undoStack.shift();
+  redoStack.length = 0;
+}
+function applyEntry(e, reverse){
+  if (e.type === 'snap'){ world = new Map(reverse ? e.before : e.after); }
+  else for (const [k,b,a] of e.changes){ const v = reverse ? b : a; if (v === undefined) world.delete(k); else world.set(k, v); }
+  scheduleRebuild();
+}
+function undo(){ const e = undoStack.pop(); if (!e) return toast('되돌릴 작업이 없어요'); applyEntry(e, true); redoStack.push(e); }
+function redo(){ const e = redoStack.pop(); if (!e) return toast('다시 실행할 작업이 없어요'); applyEntry(e, false); undoStack.push(e); }
+function replaceWorld(next, msg){
+  undoStack.push({ type:'snap', before:new Map(world), after:new Map(next) });
+  redoStack.length = 0;
+  world = next; scheduleRebuild();
+  if (msg) toast(msg);
+}
+
+/* ---------------- 편집 ---------------- */
+function editCells(cells, t, m){
+  const changes = [];
+  for (const [x,y,z] of cells){
+    if (!inb(x,y,z)) continue;
+    const k = key(x,y,z), before = world.get(k);
+    let after = before;
+    if (t === 'build'){ if (before === undefined) after = m; }
+    else if (t === 'erase') after = undefined;
+    else if (t === 'paint'){ if (before !== undefined) after = m; }
+    if (after !== before){ if (after === undefined) world.delete(k); else world.set(k, after); changes.push([k, before, after]); }
+  }
+  commit(changes);
+  if (changes.length) scheduleRebuild();
+  return changes.length;
+}
+function cuboid(a, b){
+  const out = [];
+  const [x0,x1] = [Math.min(a[0],b[0]), Math.max(a[0],b[0])];
+  const [y0,y1] = [Math.min(a[1],b[1]), Math.max(a[1],b[1])];
+  const [z0,z1] = [Math.min(a[2],b[2]), Math.max(a[2],b[2])];
+  for (let y=y0;y<=y1;y++) for (let z=z0;z<=z1;z++) for (let x=x0;x<=x1;x++) out.push([x,y,z]);
+  return out;
+}
+
+/* ---------------- 클릭 판정 ---------------- */
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+let lastHit = null;
+
+function pick(cx, cy){
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((cx - r.left)/r.width)*2 - 1, -((cy - r.top)/r.height)*2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  const targets = meshes.filter(m => m.count > 0); targets.push(ground);
+  const hits = raycaster.intersectObjects(targets, false);
+  if (!hits.length) return null;
+  const h = hits[0];
+  if (h.object === ground){
+    const x = Math.floor(h.point.x), z = Math.floor(h.point.z);
+    if (!inb(x,0,z)) return null;
+    return { target:null, place:[x,0,z] };
+  }
+  const [x,y,z] = dec(h.object.userData.keys[h.instanceId]);
+  const n = h.face.normal;
+  return { target:[x,y,z], place:[x+Math.round(n.x), y+Math.round(n.y), z+Math.round(n.z)] };
+}
+function cellFor(hit){
+  if (!hit) return null;
+  if (tool === 'build') return inb(...hit.place) ? hit.place : null;
+  return hit.target ?? (boxMode ? hit.place : null);
+}
+
+/* 미리보기 상자 */
+const ghostMat = new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true, opacity:0.35, depthWrite:false });
+const ghost = new THREE.Mesh(boxGeo, ghostMat);
+const ghostEdge = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), new THREE.LineBasicMaterial({ color:0x111111 }));
+ghost.add(ghostEdge); ghost.visible = false; ghost.renderOrder = 3;
+scene.add(ghost);
+
+function updateGhost(hit){
+  const c = cellFor(hit);
+  const showAnchorOnly = boxMode && anchor && !c;
+  if (!c && !showAnchorOnly){ ghost.visible = false; $('coord').textContent = '—'; return; }
+  const a = anchor ?? c, b = c ?? anchor;
+  const lo = [Math.min(a[0],b[0]), Math.min(a[1],b[1]), Math.min(a[2],b[2])];
+  const hi = [Math.max(a[0],b[0]), Math.max(a[1],b[1]), Math.max(a[2],b[2])];
+  const sx = hi[0]-lo[0]+1, sy = hi[1]-lo[1]+1, sz = hi[2]-lo[2]+1;
+  ghost.scale.set(sx+0.02, sy+0.02, sz+0.02);
+  ghost.position.set(lo[0]+sx/2, lo[1]+sy/2, lo[2]+sz/2);
+  const col = tool === 'erase' ? 0xff4b3a : MATERIALS[curMat].color;
+  ghostMat.color.setHex(col); ghostMat.opacity = tool === 'erase' ? 0.3 : 0.45;
+  ghostEdge.material.color.setHex(tool === 'erase' ? 0xc8493a : 0x111111);
+  ghost.visible = true;
+  const p = c ?? anchor;
+  $('coord').textContent = anchor ? `${sx}×${sz}×${sy}m (가로×세로×높이)` : `동서 ${p[0]} · 남북 ${p[2]} · 높이 ${p[1]}m`;
+}
+
+function doAction(hit, forceErase){
+  const t = forceErase ? 'erase' : tool;
+  const prevTool = tool; tool = t;
+  const c = cellFor(hit);
+  tool = prevTool;
+  if (!c) return;
+  if (boxMode && !forceErase){
+    if (!anchor){ anchor = c; toast('두 번째 점을 클릭하세요 (Esc: 취소)'); updateGhost(hit); return; }
+    const n = editCells(cuboid(anchor, c), t, curMat);
+    anchor = null;
+    toast(`${n.toLocaleString()}개 블록 ${TOOL_NAMES[t]} 완료`);
+  } else {
+    editCells([c], t, curMat);
+  }
+}
+
+/* 포인터: 짧은 클릭 = 실행, 드래그 = 시점 조작 */
+const el = renderer.domElement;
+const pointers = new Map();
+let down = null, multi = false;
+el.addEventListener('contextmenu', e => e.preventDefault());
+el.addEventListener('pointerdown', e => {
+  pointers.set(e.pointerId, true);
+  if (pointers.size > 1){ multi = true; return; }
+  multi = false;
+  down = { id:e.pointerId, x:e.clientX, y:e.clientY, button:e.button, shift:e.shiftKey };
+});
+el.addEventListener('pointerup', e => {
+  const single = !multi && down && down.id === e.pointerId;
+  pointers.delete(e.pointerId);
+  if (single && down.button === 0 && Math.hypot(e.clientX-down.x, e.clientY-down.y) < 6){
+    const hit = pick(e.clientX, e.clientY);
+    doAction(hit, down.shift);
+    lastHit = e.pointerType === 'mouse' ? hit : null;
+    // 편집 직후 미리보기는 재구성 후 갱신
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (e.pointerType === 'mouse'){ lastHit = pick(e.clientX, e.clientY); updateGhost(lastHit); } else updateGhost(null); }));
+  }
+  if (!pointers.size) down = null;
+});
+el.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); multi = true; });
+el.addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || e.buttons) return;
+  lastHit = pick(e.clientX, e.clientY);
+  updateGhost(lastHit);
+});
+el.addEventListener('pointerleave', () => { if (!anchor){ ghost.visible = false; } });
+
+/* ---------------- 장면 프리셋 ---------------- */
+function rng(seed){ return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
+function fill(w, x0,y0,z0, x1,y1,z1, m){
+  for (let y=Math.min(y0,y1); y<=Math.max(y0,y1); y++)
+  for (let z=Math.min(z0,z1); z<=Math.max(z0,z1); z++)
+  for (let x=Math.min(x0,x1); x<=Math.max(x0,x1); x++){
+    if (!inb(x,y,z)) continue;
+    if (m === null) w.delete(key(x,y,z)); else w.set(key(x,y,z), m);
+  }
+}
+// 유리 커튼월 빌딩: 철골 모서리 + 유리 외벽 + 4층마다 콘크리트 바닥판
+function tower(w, x0,z0, x1,z1, h, y0=1){
+  for (let y=y0; y<y0+h && y<H; y++){
+    const slab = (y-y0) % 4 === 3 || y === y0+h-1;
+    for (let z=z0; z<=z1; z++) for (let x=x0; x<=x1; x++){
+      const ex = x===x0||x===x1, ez = z===z0||z===z1;
+      if (slab) w.set(key(x,y,z), M.concrete);
+      else if (ex && ez) w.set(key(x,y,z), M.steel);
+      else if (ex || ez) w.set(key(x,y,z), M.glass);
+    }
+  }
+}
+
+const PRESETS = {
+  empty(){ const w = new Map(); fill(w,0,0,0,W-1,0,D-1,M.grass); return w; },
+
+  overpass(){
+    const w = new Map();
+    fill(w,0,0,0,W-1,0,D-1,M.grass);
+    // 지상 도로 (동서 방향) + 중앙분리대 + 보도
+    fill(w,0,0,13,W-1,0,14,M.sidewalk); fill(w,0,0,25,W-1,0,26,M.sidewalk);
+    fill(w,0,0,15,W-1,0,18,M.asphalt);  fill(w,0,0,21,W-1,0,24,M.asphalt);
+    fill(w,0,0,19,W-1,0,20,M.concrete);
+    // 교각
+    for (let x=3; x<W; x+=9) fill(w,x,1,19,x+1,6,20,M.concrete);
+    // 상판 + 포장 + 난간 + 유리 방음벽
+    fill(w,0,7,15,W-1,7,24,M.concrete);
+    fill(w,0,8,16,W-1,8,23,M.asphalt);
+    fill(w,0,8,15,W-1,8,15,M.concrete); fill(w,0,8,24,W-1,8,24,M.concrete);
+    fill(w,0,9,15,W-1,10,15,M.glass);   fill(w,0,9,24,W-1,10,24,M.glass);
+    // 북쪽 건물
+    fill(w,2,1,3,9,8,10,M.brick);
+    fill(w,13,1,2,21,12,9,M.concrete); fill(w,16,13,4,17,13,5,M.vent);
+    fill(w,25,1,3,37,5,10,M.steel);    fill(w,26,5,4,36,5,9,M.concrete);
+    // 남쪽 건물
+    fill(w,4,1,29,13,16,35,M.concrete); fill(w,8,17,31,9,17,32,M.vent);
+    fill(w,17,1,30,23,6,37,M.brick);
+    tower(w,27,29,35,36,14);
+    return w;
+  },
+
+  city(){
+    const w = new Map(); const r = rng(11);
+    fill(w,0,0,0,W-1,0,D-1,M.sidewalk);
+    fill(w,0,0,12,W-1,0,14,M.asphalt); fill(w,0,0,26,W-1,0,28,M.asphalt);
+    fill(w,12,0,0,14,0,D-1,M.asphalt); fill(w,26,0,0,28,0,D-1,M.asphalt);
+    const spans = [[1,10],[16,24],[30,38]];
+    spans.forEach((sx,i) => spans.forEach((sz,j) => {
+      if (i===2 && j===0){                    // 공원
+        fill(w,sx[0],0,sz[0],sx[1],0,sz[1],M.grass);
+        fill(w,sx[0]+2,0,sz[0]+3,sx[0]+5,0,sz[0]+6,M.water);
+        return;
+      }
+      const h = (i===1 && j===1) ? 22 : 6 + Math.floor(r()*15);
+      const t = r();
+      if (t < 0.55) tower(w,sx[0],sz[0],sx[1],sz[1],h);
+      else if (t < 0.85) fill(w,sx[0],1,sz[0],sx[1],h,sz[1],M.concrete);
+      else fill(w,sx[0]+1,1,sz[0]+1,sx[1]-1,Math.min(h,9),sz[1]-1,M.brick);
+      if (r() < 0.6){
+        const top = t < 0.85 ? h+1 : Math.min(h,9)+1;
+        const cx = (sx[0]+sx[1]>>1), cz = (sz[0]+sz[1]>>1);
+        fill(w,cx,top,cz,cx+1,top,cz+1,M.vent);
+      }
+    }));
+    return w;
+  },
+
+  river(){
+    const w = new Map();
+    // 지형: 양쪽 땅(높이 6m), 둔치 산책로, 하천(가운데 x 14~25)
+    for (let z=0; z<D; z++) for (let x=0; x<W; x++){
+      if (x < 12 || x > 27){ fill(w,x,0,z,x,4,z,M.soil); w.set(key(x,5,z), M.grass); }
+      else if (x < 14 || x > 25){ fill(w,x,0,z,x,2,z,M.soil); w.set(key(x,3,z), M.sidewalk); }
+      else {
+        w.set(key(x,0,z), M.rock);
+        if (z < 20) fill(w,x,1,z,x,3,z,M.water);   // 보(洑) 위쪽: 수위 3m
+        else w.set(key(x,1,z), M.water);           // 보 아래쪽: 수위 1m → 낙차 2m
+      }
+    }
+    fill(w,14,1,20,25,3,20,M.concrete);            // 보
+    fill(w,12,3,20,13,3,20,M.sidewalk);
+    // 다리 (동서 방향)
+    fill(w,0,5,8,W-1,5,9,M.asphalt);
+    fill(w,12,4,7,27,4,10,M.concrete);
+    fill(w,12,5,8,27,5,9,M.asphalt);
+    fill(w,12,5,7,27,5,7,M.concrete); fill(w,12,5,10,27,5,10,M.concrete);
+    fill(w,17,1,8,17,3,9,M.concrete); fill(w,22,1,8,22,3,9,M.concrete);
+    // 하수 방류구 (동쪽 둔치)
+    fill(w,26,1,31,27,2,32,M.concrete); w.set(key(25,1,31), M.water); w.set(key(25,1,32), M.water);
+    // 건물
+    fill(w,2,6,25,9,12,33,M.brick);
+    fill(w,30,6,2,37,20,11,M.concrete); fill(w,33,21,5,34,21,6,M.vent);
+    tower(w,30,24,37,33,10,6);
+    return w;
+  }
+};
+function glassTower(w, x0,z0, x1,z1, h, y0=1){ tower(w,x0,z0,x1,z1,h,y0); fill(w,x0,y0+h-1,z0,x1,y0+h-1,z1,M.glass); }
+
+Object.assign(PRESETS, {
+  // ☀️ 넓은 저층 지붕 + 트인 하늘: 태양광 유리 (실제 배치가 아닌 단순화한 모형)
+  campus(){
+    const w = new Map();
+    fill(w,0,0,0,W-1,0,D-1,M.grass);
+    fill(w,0,0,18,W-1,0,20,M.asphalt); fill(w,18,0,0,20,0,D-1,M.asphalt);      // 캠퍼스 중앙 도로
+    fill(w,0,0,21,W-1,0,21,M.sidewalk); fill(w,21,0,0,21,0,D-1,M.sidewalk);
+    // 북서: 본관(긴 저층) + 연구동
+    fill(w,2,1,2,15,5,7,M.concrete);
+    fill(w,2,1,10,8,4,16,M.brick);
+    fill(w,11,1,10,16,6,16,M.concrete); fill(w,13,7,12,14,7,13,M.vent);
+    // 북동: 연못 + 도서관(서쪽 유리 외벽)
+    fill(w,23,0,3,32,0,12,M.water); fill(w,26,0,6,28,0,8,M.grass);
+    fill(w,23,0,2,32,0,2,M.sidewalk); fill(w,23,0,13,32,0,13,M.sidewalk);
+    fill(w,34,1,2,38,4,15,M.concrete); fill(w,34,1,2,34,3,15,M.glass);
+    // 남서: 연구동 단지
+    fill(w,2,1,24,9,6,30,M.concrete); fill(w,5,7,26,6,7,27,M.vent);
+    fill(w,11,1,24,16,5,37,M.brick);
+    fill(w,2,1,33,9,4,37,M.concrete);
+    // 남동: 대운동장 + 스탠드
+    fill(w,24,0,25,38,0,38,M.soil); fill(w,26,0,27,36,0,36,M.grass);
+    fill(w,24,1,23,38,2,23,M.concrete);
+    return w;
+  },
+
+  // 🌀 바다 쪽으로 트인 높이 8m 방파제 + 강한 해풍: 풍력 유리
+  coast(){
+    const w = new Map();
+    fill(w,0,0,0,33,0,D-1,M.rock); fill(w,0,1,0,33,2,D-1,M.water);              // 바다
+    fill(w,34,0,0,W-1,2,D-1,M.soil);                                            // 항만 부지
+    fill(w,34,3,0,36,3,D-1,M.asphalt); fill(w,37,3,0,W-1,3,D-1,M.sidewalk);
+    fill(w,6,0,4,7,7,35,M.concrete); fill(w,6,0,4,33,7,5,M.concrete);           // ㄱ자 방파제
+    fill(w,6,8,34,7,14,35,M.brick); fill(w,6,15,34,7,15,35,M.glass);           // 등대
+    return w;
+  },
+
+  // 💧 9m 폭포가 있는 계곡: 소수력 유리
+  waterfall(){
+    const w = new Map();
+    for (let z=0; z<D; z++) for (let x=0; x<W; x++){
+      const side = (x<5 || x>34) ? 4 : (x<9 || x>30) ? 2 : 0;           // 양옆 산비탈
+      const top = (z <= 15 ? 13 : 4) + side;                            // 북쪽 고원 / 남쪽 저지대
+      fill(w,x,0,z,x,top-1,z,M.rock); w.set(key(x,top,z), M.grass);
+    }
+    // 위쪽 계곡물 (수면 높이 13m)
+    fill(w,16,12,0,21,H-1,15,null); fill(w,16,12,0,21,12,15,M.water);
+    // 폭포 물줄기 (13m → 4m)
+    fill(w,16,2,16,21,H-1,16,null); fill(w,16,2,16,21,12,16,M.water);
+    // 폭포 아래 소(沼)와 하류 (수면 높이 4m)
+    fill(w,13,2,17,24,H-1,25,null); fill(w,13,0,17,24,1,25,M.rock); fill(w,13,2,17,24,3,25,M.water);
+    fill(w,16,2,26,21,H-1,D-1,null); fill(w,16,0,26,21,1,D-1,M.rock); fill(w,16,2,26,21,3,D-1,M.water);
+    // 하류 출렁다리
+    fill(w,14,6,32,23,6,33,M.steel);
+    return w;
+  },
+
+  // 🚗 8차로 교차로 + 고가 고속화도로 + 역 광장 (태양광 설치면이 없는 곳): 압전·진동 최적 조건
+  station(){
+    const w = new Map();
+    fill(w,0,0,0,W-1,0,D-1,M.sidewalk);
+    fill(w,16,0,0,23,0,D-1,M.asphalt); fill(w,0,0,14,W-1,0,21,M.asphalt);      // 교차로
+    for (let x=2; x<W; x+=8) fill(w,x,1,30,x+1,6,31,M.concrete);               // 교각
+    fill(w,0,7,27,W-1,7,34,M.concrete); fill(w,0,8,27,W-1,8,34,M.asphalt);      // 고가 상판
+    glassTower(w,2,2,13,11,5);                                                  // 역사 (유리 지붕 대합실)
+    glassTower(w,26,2,37,11,14);                                                // 유리 지붕 복합상가
+    return w;
+  },
+
+  // 🔥 옥상 전체가 냉각 설비인 데이터센터 + 지하철 환기구: 열전 유리
+  datacenter(){
+    const w = new Map();
+    fill(w,0,0,0,W-1,0,D-1,M.sidewalk);
+    fill(w,0,0,30,W-1,0,33,M.asphalt); fill(w,31,0,0,32,0,29,M.asphalt);       // 진입 도로
+    fill(w,6,1,8,29,9,27,M.concrete);                                           // 본동 (높이 9m)
+    for (let z=8; z<=27; z++) for (let x=6; x<=29; x++){
+      const edge = x===6 || x===29 || z===8 || z===27;
+      w.set(key(x,10,z), edge ? M.concrete : M.vent);                           // 난간 + 냉각 설비
+    }
+    for (const z of [4,14,24]){ fill(w,35,1,z,36,2,z+1,M.concrete); fill(w,35,3,z,36,3,z+1,M.vent); }  // 지하철 환기구
+    fill(w,6,1,35,14,3,38,M.steel); fill(w,6,4,35,14,4,38,M.glass);             // 변전실 (유리 채광 지붕)
+    return w;
+  },
+});
+// 장면마다 지형에서 알 수 없는 환경값(가정값)도 함께 바꿈
+const PRESET_SETTINGS = {
+  coast:      { vref:7.0, wdir:'W' },
+  waterfall:  { flow:0.5 },
+  station:    { traffic:40000, steps:3000 },
+  datacenter: { dT:25 },
+};
+const PRESET_NAMES = { empty:'빈 땅', overpass:'고가도로', city:'빌딩숲', river:'하천변',
+  campus:'대학 캠퍼스 (KAIST 스타일)', coast:'해안 방파제', waterfall:'폭포 계곡', station:'역 앞 교차로', datacenter:'데이터센터' };
+
+/* ---------------- 저장 / 불러오기 ---------------- */
+function serialize(){
+  const blocks = [];
+  for (const [k,v] of world){ const [x,y,z] = dec(k); blocks.push(x,y,z,v); }
+  return { format:'teralis-terrain', version:1, unit:'1 block = 1 m', size:{ x:W, y:H, z:D },
+           axes:{ x:'서→동', y:'높이', z:'북→남' }, materials:MATERIALS.map(m=>m.id), blocks };
+}
+function deserialize(o){
+  if (!o || !Array.isArray(o.blocks) || !Array.isArray(o.materials)) throw new Error('형식이 맞지 않아요');
+  const map = o.materials.map(id => M[id]);
+  const w = new Map();
+  for (let i=0; i+3<o.blocks.length; i+=4){
+    const [x,y,z,v] = o.blocks.slice(i,i+4); const m = map[v];
+    if (m !== undefined && inb(x,y,z)) w.set(key(x,y,z), m);
+  }
+  return w;
+}
+let saveTimer;
+function autosave(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { try { localStorage.setItem(STORE_KEY, JSON.stringify(serialize())); } catch(e){} }, 400);
+}
+
+$('save').onclick = () => {
+  const blob = new Blob([JSON.stringify(serialize())], { type:'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const d = new Date();
+  a.download = `teralis-terrain-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}-${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('JSON 파일로 저장했어요');
+};
+$('load').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try { replaceWorld(deserialize(JSON.parse(await f.text())), `'${f.name}' 불러옴`); }
+  catch(err){ toast('불러오기 실패: ' + err.message); }
+  e.target.value = '';
+};
+
+/* ---------------- 버튼 / 단축키 ---------------- */
+document.querySelectorAll('#tools button').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+$('boxToggle').onclick = () => setBox(!boxMode);
+$('undo').onclick = undo; $('redo').onclick = redo;
+$('resetView').onclick = resetView; $('topView').onclick = topView;
+$('helpBtn').onclick = () => { $('help').classList.toggle('show'); if ($('help').classList.contains('show')) closeResults(); };
+$('sun').oninput = e => setSun(+e.target.value);
+$('preset').onchange = e => {
+  const p = e.target.value; if (!p) return;
+  Object.assign(SET, Object.fromEntries(SETTINGS_DEF.map(s => [s.id, s.val])), PRESET_SETTINGS[p] || {});
+  renderSettings();
+  const ch = Object.entries(PRESET_SETTINGS[p] || {}).map(([k,v]) => { const d = SETTINGS_DEF.find(s => s.id===k); return `${d.name} ${d.type==='select' ? WIND_NAME[v] : v + d.unit}`; });
+  replaceWorld(PRESETS[p](), `'${PRESET_NAMES[p]}' 불러옴` + (ch.length ? ` · 가정값: ${ch.join(', ')}` : ''));
+  e.target.value = '';
+};
+
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z'){ e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'y'){ e.preventDefault(); redo(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (k === 'enter'){ analyze(); return; }
+  if (k === 'b') setTool('build');
+  else if (k === 'e') setTool('erase');
+  else if (k === 'p') setTool('paint');
+  else if (k === 'x') setBox(!boxMode);
+  else if (k === 'r') resetView();
+  else if (k === 't') topView();
+  else if (k === 'escape'){ anchor = null; updateGhost(lastHit); }
+  else if (/^[0-9]$/.test(k)){ const i = (+k + 9) % 10; if (i < MATERIALS.length) setMat(i); }
+});
+
+function fitTop(){ if (innerWidth > 760) document.documentElement.style.setProperty('--top', ($('topbar').offsetHeight + 18) + 'px'); else document.documentElement.style.removeProperty('--top'); }
+fitTop();
+addEventListener('resize', () => {
+  fitTop();
+  camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* =====================================================================
+   발전기 분석 엔진
+   지형(블록)에서 직접 계산: 그늘, 평탄 면적, 설치 높이, 바람 노출, 골바람, 낙차, 노면 면적, 열원
+   지형에서 알 수 없는 값은 '가정값'으로 입력 (일사량, 풍속, 유속, 통행량 등)
+   ===================================================================== */
+const LAT = 37.5 * Math.PI / 180;            // 서울 위도
+const HOUSEHOLD_KWH = 3600;                  // 월 300kWh × 12
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const sc = v => Math.round(clamp01(v) * 100);
+const DIR4 = [[1,0],[-1,0],[0,1],[0,-1]];
+const fmt = n => n >= 1000 ? Math.round(n).toLocaleString() : n >= 10 ? Math.round(n).toString() : n.toFixed(n >= 1 ? 1 : 2);
+
+const SETTINGS_DEF = [
+  { id:'ghi',     name:'연간 수평면 일사량', note:'국내 평균 약 3.6kWh/m²·일', unit:'kWh/m²·년', val:1300, step:10 },
+  { id:'vref',    name:'기준 풍속', note:'지상 10m 연평균', unit:'m/s', val:3.0, step:0.1 },
+  { id:'wdir',    name:'주풍향', note:'바람이 불어오는 방향', type:'select', val:'NW',
+    options:[['N','북풍'],['NE','북동풍'],['E','동풍'],['SE','남동풍'],['S','남풍'],['SW','남서풍'],['W','서풍'],['NW','북서풍']] },
+  { id:'flow',    name:'하천 유속', note:'평균 유속', unit:'m/s', val:0.3, step:0.05 },
+  { id:'traffic', name:'차로당 통행량', note:'하루 차량 대수', unit:'대/일', val:15000, step:500 },
+  { id:'steps',   name:'보행 밀도', note:'보도 1m²를 밟는 횟수/일', unit:'회/일', val:300, step:10 },
+  { id:'dT',      name:'환기구 온도차', note:'배기 − 외기', unit:'°C', val:15, step:1 },
+];
+const SET = Object.fromEntries(SETTINGS_DEF.map(s => [s.id, s.val]));
+const WIND_FROM = { N:[0,-1], NE:[1,-1], E:[1,0], SE:[1,1], S:[0,1], SW:[-1,1], W:[-1,0], NW:[-1,-1] };
+const WIND_NAME = Object.fromEntries(SETTINGS_DEF.find(s=>s.id==='wdir').options);
+
+const GEN = {
+  solar:  { name:'태양광',            icon:'☀️' },
+  wind:   { name:'소형 풍력 (수직축)', icon:'🌀' },
+  hydro:  { name:'소수력',            icon:'💧' },
+  piezo:  { name:'압전·진동',          icon:'🚗' },
+  thermo: { name:'열전 (폐열)',        icon:'🔥' },
+};
+
+// 대표 태양 위치: 하지·춘추분(×2)·동지, 7~17시. 가중치 = 수평면 일사 비례(sin 고도)
+const SUN = (() => {
+  const out = [];
+  for (const [decDeg, w] of [[23.44,1],[0,2],[-23.44,1]]){
+    const dl = decDeg * Math.PI / 180;
+    for (let h = 7; h <= 17; h++){
+      const ha = (h - 12) * 15 * Math.PI / 180;
+      const sinEl = Math.sin(LAT)*Math.sin(dl) + Math.cos(LAT)*Math.cos(dl)*Math.cos(ha);
+      if (sinEl <= 0.05) continue;
+      const el = Math.asin(sinEl);
+      let cosA = (Math.sin(dl) - sinEl*Math.sin(LAT)) / (Math.cos(el)*Math.cos(LAT));
+      let A = Math.acos(Math.max(-1, Math.min(1, cosA)));
+      if (ha > 0) A = 2*Math.PI - A;                           // 방위각(북=0, 시계방향)
+      out.push({ d:[Math.sin(A)*Math.cos(el), sinEl, -Math.cos(A)*Math.cos(el)], w:w*sinEl });
+    }
+  }
+  return out;
+})();
+const SUN_W = SUN.reduce((s,a) => s + a.w, 0);
+
+let occ = null;                                // 빛·바람을 막는 블록 (물 제외)
+function buildOcc(){
+  occ = new Uint8Array(W*H*D);
+  for (const [k,v] of world) if (v !== M.water) occ[k] = 1;
+}
+const solidAt = (x,y,z) => x>=0 && x<W && z>=0 && z<D && y>=0 && y<H && occ[key(x,y,z)] === 1;
+const occupied = (x,y,z) => inb(x,y,z) && world.has(key(x,y,z));
+
+// 3D DDA: 점에서 방향 d로 광선을 쏴서 블록에 막히는지
+function rayBlocked(ox,oy,oz,d){
+  let x = Math.floor(ox), y = Math.floor(oy), z = Math.floor(oz);
+  const [dx,dy,dz] = d;
+  const sx = dx>0?1:-1, sy = dy>0?1:-1, sz = dz>0?1:-1;
+  const tdx = dx ? Math.abs(1/dx) : Infinity, tdy = dy ? Math.abs(1/dy) : Infinity, tdz = dz ? Math.abs(1/dz) : Infinity;
+  let tx = dx ? (sx>0 ? x+1-ox : ox-x) * tdx : Infinity;
+  let ty = dy ? (sy>0 ? y+1-oy : oy-y) * tdy : Infinity;
+  let tz = dz ? (sz>0 ? z+1-oz : oz-z) * tdz : Infinity;
+  for (let i = 0; i < 300; i++){
+    if (tx < ty && tx < tz){ x += sx; tx += tdx; } else if (ty < tz){ y += sy; ty += tdy; } else { z += sz; tz += tdz; }
+    if (y >= H || y < 0 || x < 0 || x >= W || z < 0 || z >= D) return false;
+    if (occ[key(x,y,z)] === 1) return true;
+  }
+  return false;
+}
+// 수평 방향으로 진행하며 첫 장애물까지 거리(m)
+function marchH(ox,yi,oz,dx,dz,max){
+  for (let t = 0.5; t <= max; t += 0.5){
+    const x = Math.floor(ox+dx*t), z = Math.floor(oz+dz*t);
+    if (x<0 || x>=W || z<0 || z>=D) return max;
+    if (solidAt(x,yi,z)) return t;
+  }
+  return max;
+}
+function topExposed(x,y,z){ return y+1 >= H || !world.has(key(x,y+1,z)); }
+const none = (id, reason) => ({ id, E:0, criteria:[], reason, overlay:null });
+
+/* ---------- ① 태양광 ---------- */
+const SOLAR_OK = new Set([M.concrete, M.brick, M.steel, M.soil, M.grass, M.rock]);
+const SOLAR_PER_M2 = () => SET.ghi * 0.7 * 0.21 * 0.8;      // 설치율 70% × 모듈효율 21% × 성능비 0.8
+function analyzeSolar(){
+  const cells = [];
+  for (const [k,v] of world){
+    if (!SOLAR_OK.has(v)) continue;
+    const [x,y,z] = dec(k);
+    if (topExposed(x,y,z)) cells.push({ x,y,z,k });
+  }
+  if (!cells.length) return none('solar', '패널을 놓을 평평한 지붕·지면(콘크리트·벽돌·철골·흙·잔디·암석 윗면)이 없어요.');
+  for (const c of cells){
+    let lit = 0;
+    for (const s of SUN) if (!rayBlocked(c.x+0.5, c.y+1.001, c.z+0.5, s.d)) lit += s.w;
+    c.sun = lit / SUN_W;
+  }
+  // 직사광이 전혀 안 드는 면(건물 내부 바닥판, 완전히 덮인 곳)은 설치면에서 제외
+  cells.splice(0, cells.length, ...cells.filter(c => c.sun >= 0.02));
+  if (!cells.length) return none('solar', '햇빛이 드는 평평한 지붕·지면이 없어요. (유리 지붕·도로·보도에는 설치하지 않는 것으로 계산)');
+  // 같은 높이에서 이어진 평면 덩어리 크기
+  const byKey = new Map(cells.map(c => [c.k, c])), seen = new Set();
+  for (const c of cells){
+    if (seen.has(c.k)) continue;
+    const comp = [], q = [c]; seen.add(c.k);
+    while (q.length){
+      const a = q.pop(); comp.push(a);
+      for (const [dx,dz] of DIR4){
+        const nx = a.x+dx, nz = a.z+dz;
+        if (nx<0 || nx>=W || nz<0 || nz>=D) continue;
+        const nk = key(nx,a.y,nz);
+        if (byKey.has(nk) && !seen.has(nk)){ seen.add(nk); q.push(byKey.get(nk)); }
+      }
+    }
+    comp.forEach(a => a.patch = comp.length);
+  }
+  const area = cells.length;
+  const big = cells.filter(c => c.patch >= 9);
+  const usable = cells.filter(c => c.patch >= 4);
+  const meanSun = cells.reduce((s,c) => s + c.sun, 0) / area;
+  const shaded = cells.filter(c => c.sun < 0.5).length;
+  const per = SOLAR_PER_M2();
+  // 그늘이 져도 산란광(약 40%)은 받는다고 보고 계산
+  const E = usable.reduce((s,c) => s + per * (0.4 + 0.6*c.sun), 0);
+  const ROOF = new Set([M.concrete, M.brick, M.steel]);
+  const roofs = cells.filter(c => ROOF.has(world.get(c.k))).length;
+  let reason = `평평한 면 ${area.toLocaleString()}m²(건물·구조물 지붕 ${roofs.toLocaleString()}m², 지면 ${(area-roofs).toLocaleString()}m²) 중 ${Math.round(shaded/area*100)}%는 연중 절반 이상 그늘이에요.`;
+  reason += meanSun >= 0.7 ? ' 햇빛이 잘 들어 태양광에 유리합니다.' : meanSun >= 0.45 ? ' 주변 건물·구조물 그늘 영향이 커요.' : ' 그늘이 너무 많아 태양광 효율이 낮습니다.';
+  if (usable.length < area) reason += ` 4m² 미만 자투리 ${area-usable.length}m²는 발전량에서 뺐어요.`;
+  return { id:'solar', E,
+    criteria: [
+      ['평탄 면적', `${area.toLocaleString()} m²`, area/600],
+      ['일조율 (연중 직사광)', `${Math.round(meanSun*100)}%`, (meanSun-0.2)/0.7],
+      ['연속성 (9m²↑ 덩어리)', `${Math.round(big.length/area*100)}%`, big.length/area],
+    ],
+    reason,
+    overlay:{ type:'solar', cells } };
+}
+
+/* ---------- ② 소형 풍력 ---------- */
+const WIND_OK = new Set([M.concrete, M.brick, M.steel, M.soil, M.grass, M.rock]);
+function turbineKWh(v){
+  // 1kW급 수직축: 회전면적 3m², 출력계수 0.25, 레일리 분포 평균(v³)=1.91·v̄³, 기동풍속 2.5m/s
+  const pMean = 0.5 * 1.225 * 3 * 0.25 * (6/Math.PI) * v**3 * Math.exp(-Math.PI/4 * (2.5/v)**2);
+  return pMean * 8.76;
+}
+function analyzeWind(){
+  const [fx,fz] = WIND_FROM[SET.wdir]; const n = Math.hypot(fx,fz);
+  const ux = fx/n, uz = fz/n, px = -uz, pz = ux;
+  const cand = [];
+  for (const [k,v] of world){
+    if (!WIND_OK.has(v)) continue;
+    const [x,y,z] = dec(k);
+    if (y+2 >= H || occupied(x,y+1,z) || occupied(x,y+2,z)) continue;
+    const hub = y + 2.5, yi = y + 2, ox = x + 0.5, oz = z + 0.5;
+    const up = marchH(ox,yi,oz,ux,uz,40);
+    const dl = marchH(ox,yi,oz,px,pz,10), dr = marchH(ox,yi,oz,-px,-pz,10);
+    const shelter = 0.5 + 0.5*Math.min(1, up/20);              // 바람 불어오는 쪽이 20m 이상 트여야 100%
+    const channel = (dl < 10 && dr < 10) ? 1 + 0.25*(1 - (dl+dr)/20) : 1;   // 양옆이 막힌 통로 → 골바람 가속
+    const vel = SET.vref * Math.pow(hub/10, 0.3) * shelter * channel;      // 도시 지표 거칠기 지수 0.3
+    cand.push({ x,y,z,hub,v:vel,shelter,channel });
+  }
+  if (!cand.length) return none('wind', '풍력기를 세울 지붕·지면이 없어요.');
+  cand.sort((a,b) => b.v - a.v);
+  const sites = [];
+  for (const c of cand){
+    if (c.v < 3) break;
+    if (sites.every(s => Math.max(Math.abs(s.x-c.x), Math.abs(s.z-c.z)) >= 5)) sites.push(c);
+    if (sites.length >= 16) break;
+  }
+  const best = cand[0];
+  const wname = WIND_NAME[SET.wdir];
+  if (!sites.length){
+    const r = none('wind', `${wname} 기준, 가장 좋은 지점(높이 ${best.hub.toFixed(0)}m)도 유효 풍속이 ${best.v.toFixed(1)}m/s라 경제성 기준(3m/s)에 못 미쳐요. 더 높은 건물 옥상이나 바람길(양옆이 막힌 통로)이 필요합니다.`);
+    r.criteria = [['최고 유효 풍속', `${best.v.toFixed(1)} m/s`, (best.v-2.5)/3.5]];
+    r.overlay = { type:'wind', sites:[], dir:[ux,uz] };
+    return r;
+  }
+  const E = sites.reduce((s,c) => s + turbineKWh(c.v), 0);
+  const vAvg = sites.reduce((s,c) => s + c.v, 0) / sites.length;
+  const shAvg = sites.reduce((s,c) => s + c.shelter, 0) / sites.length;
+  const chN = sites.filter(c => c.channel > 1.05).length;
+  let reason = `${wname} 기준으로 1kW급 수직축 풍력기 ${sites.length}대를 놓을 수 있어요(간격 5m). 최고 지점은 높이 ${best.hub.toFixed(0)}m, 유효 풍속 ${best.v.toFixed(1)}m/s.`;
+  if (chN) reason += ` 그중 ${chN}곳은 건물 사이 골바람 효과를 받아요.`;
+  reason += vAvg >= 5 ? ' 바람이 강하게 트인 곳이라 소형 풍력에 유리한 조건이에요. 다만 1kW급이라 대당 발전량에는 한계가 있습니다.' : ' 도심 풍속이 낮아 대당 발전량은 작은 편입니다.';
+  return { id:'wind', E,
+    criteria: [
+      ['유효 풍속 (높이·지형 반영)', `${vAvg.toFixed(1)} m/s`, (vAvg-2.5)/3.5],
+      ['바람 노출도', `${Math.round(shAvg*100)}%`, (shAvg-0.5)/0.5],
+      ['설치 높이 (평균)', `${(sites.reduce((s,c) => s + c.hub, 0)/sites.length).toFixed(0)} m`, sites.reduce((s,c) => s + c.hub, 0)/sites.length/20],
+    ],
+    reason,
+    overlay:{ type:'wind', sites, dir:[ux,uz] } };
+}
+
+/* ---------- ③ 소수력 ---------- */
+function analyzeHydro(){
+  const surf = new Map();                                   // 열(x,z)별 가장 높은 수면
+  for (const [k,v] of world){
+    if (v !== M.water) continue;
+    const [x,y,z] = dec(k);
+    if (inb(x,y+1,z) && world.get(key(x,y+1,z)) === M.water) continue;
+    const c = x + z*W, prev = surf.get(c);
+    if (!prev || y > prev.y){
+      let dep = 1; while (y-dep >= 0 && world.get(key(x,y-dep,z)) === M.water) dep++;
+      surf.set(c, { x,y,z,dep });
+    }
+  }
+  if (!surf.size) return none('hydro', '물 블록이 없어요. 하천·수로·하수 방류구가 있어야 해요.');
+  let best = null;
+  for (const s of surf.values()){
+    for (const [dx,dz] of DIR4){
+      for (let k = 1; k <= 4; k++){                          // 보·턱을 사이에 두고 4m 안의 수면까지 확인
+        const nx = s.x+dx*k, nz = s.z+dz*k;
+        if (nx<0 || nx>=W || nz<0 || nz>=D) break;
+        const t = surf.get(nx + nz*W);
+        if (!t) continue;
+        const head = s.y - t.y;
+        if (head > 0 && (!best || head > best.head || (head === best.head && s.dep > best.s.dep))) best = { s, t, head, dx, dz };
+        break;
+      }
+    }
+  }
+  if (!best) return none('hydro', `물 ${surf.size}m²가 있지만 수면 높이가 모두 같아 낙차가 없어요. 보·계단식 수로처럼 물높이가 다른 곳이 필요합니다.`);
+  // 낙차 지점의 수로 폭(수직 방향으로 같은 수면이 이어진 길이)
+  const px = -best.dz, pz = best.dx, up = [best.s], down = [best.t];
+  for (const sgn of [1,-1]){
+    for (let k = 1; k < 60; k++){
+      const a = surf.get((best.s.x+px*sgn*k) + (best.s.z+pz*sgn*k)*W);
+      if (!a || a.y !== best.s.y) break;
+      up.push(a);
+      const b = surf.get((best.t.x+px*sgn*k) + (best.t.z+pz*sgn*k)*W);
+      if (b) down.push(b);
+    }
+  }
+  const back = surf.get((best.s.x - best.dx) + (best.s.z - best.dz)*W);
+  const depth = back && back.y === best.s.y ? Math.min(best.s.dep, back.dep) : best.s.dep;
+  const width = up.length, A = width * depth, Q = A * SET.flow;
+  const P = 1000 * 9.81 * Q * best.head * 0.7;              // P = ρgQHη (W)
+  const E = P * 8760 * 0.45 / 1000;                          // 이용률 45%
+  const reason = `수면 높이가 ${best.head}m 차이 나는 지점(보·턱)이 있어요. 수로 폭 ${width}m × 수심 ${depth}m × 유속 ${SET.flow}m/s로 유량 ${Q.toFixed(2)}m³/s, 설비용량 약 ${fmt(P/1000)}kW입니다. 낙차와 유량이 있으면 밤낮없이 발전해서 이용률이 높아요.`;
+  return { id:'hydro', E,
+    criteria: [
+      ['낙차', `${best.head} m`, best.head/5],
+      ['유량', `${Q.toFixed(2)} m³/s`, (Math.log10(Q) + 2) / 3],   // 0.01→0점, 10→100점
+      ['수로 단면', `${A} m²`, A/10],
+    ],
+    reason,
+    overlay:{ type:'hydro', up, down, head:best.head, Q } };
+}
+
+/* ---------- ④ 압전·진동 ---------- */
+function analyzePiezo(){
+  const road = [], walk = [];
+  for (const [k,v] of world){
+    if (v !== M.asphalt && v !== M.sidewalk) continue;
+    const [x,y,z] = dec(k);
+    if (!topExposed(x,y,z)) continue;
+    if (v === M.sidewalk){ walk.push({x,y,z}); continue; }
+    let deck = false;                                        // 아래에 빈 공간이 있으면 고가·교량 상판
+    for (let yy = y-1; yy >= 0; yy--) if (!world.has(key(x,yy,z))){ deck = true; break; }
+    road.push({x,y,z,deck});
+  }
+  const area = road.length + walk.length;
+  if (!area) return none('piezo', '도로(아스팔트)·보도 블록이 없어요.');
+  const deckN = road.filter(r => r.deck).length;
+  // 도로: 차량 1대 통과 시 1m²당 약 1J, 바퀴 자국 비율 30%, 고가 상판은 진동 하베스터 추가로 1.5배
+  // 보도: 1회 밟을 때 약 3J
+  const roadJ = road.reduce((s,r) => s + SET.traffic * 0.3 * 1.0 * (r.deck ? 1.5 : 1), 0);
+  const walkJ = walk.length * SET.steps * 3;
+  const E = (roadJ + walkJ) * 365 / 3.6e6;
+  const perM2 = E / area, solarPer = SOLAR_PER_M2();
+  const ratio = solarPer / Math.max(perM2, 1e-6);
+  let reason = `도로 ${road.length}m²${deckN ? `(고가·교량 ${deckN}m²)` : ''}, 보도 ${walk.length}m²에 설치할 수 있어요. 1m²당 연 ${perM2.toFixed(2)}kWh로, 같은 면적 태양광(약 ${Math.round(solarPer)}kWh)의 약 ${fmt(ratio)}분의 1 수준입니다.`;
+  reason += ' 그늘·야간과 상관없이 발전하지만, 주력보다는 보조 전원(가로등·센서용)에 적합해요.';
+  return { id:'piezo', E,
+    criteria: [
+      ['노면 면적', `${area.toLocaleString()} m²`, area/800],
+      ['단위면적 발전량', `${perM2.toFixed(2)} kWh/m²`, perM2/1.0],
+      ['고가·교량 비율', road.length ? `${Math.round(deckN/road.length*100)}%` : '0%', road.length ? deckN/road.length : 0],
+    ],
+    reason,
+    overlay:{ type:'piezo', road, walk } };
+}
+
+/* ---------- ⑤ 열전 (폐열) ---------- */
+function analyzeThermo(){
+  const vents = [];
+  for (const [k,v] of world){
+    if (v !== M.vent) continue;
+    const [x,y,z] = dec(k);
+    const exposed = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]].some(([a,b,c]) => !occupied(x+a,y+b,z+c));
+    if (exposed) vents.push({x,y,z});
+  }
+  if (!vents.length) return none('thermo', '열원(환기구) 블록이 없어요. 지하철 환기구·건물 배기구 위치에 놓아 보세요.');
+  // 환기구 1m²당 열전 모듈 출력: 온도차 15°C에서 약 10W, 온도차의 제곱에 비례, 가동률 80%
+  const pPer = 10 * (SET.dT/15)**2;
+  const E = vents.length * pPer * 8760 * 0.8 / 1000;
+  const reason = `환기구 ${vents.length}m²에서 온도차 ${SET.dT}°C로 1m²당 약 ${pPer.toFixed(0)}W를 얻어요. 배기열은 24시간 나오지만 온도차가 작아 출력이 낮습니다. 온도차가 클수록(제곱 비례) 유리해요.`;
+  return { id:'thermo', E,
+    criteria: [
+      ['열원 규모', `${vents.length} m²`, vents.length/20],
+      ['온도차', `${SET.dT} °C`, SET.dT/40],
+    ],
+    reason,
+    overlay:{ type:'thermo', vents } };
+}
+
+function finalize(r){
+  // 발전 잠재량: 연 100kWh = 0점, 1,000,000kWh(1GWh) = 100점, 로그 척도
+  const pot = r.E > 0 ? clamp01((Math.log10(r.E) - 2) / 4) : 0;
+  const crit = r.criteria.map(([name,value,s]) => ({ name, value, score:sc(s) }));
+  const q = crit.length ? crit.reduce((a,c) => a + c.score, 0) / crit.length / 100 : 0;
+  // 최종 점수 = 잠재량 × (0.5 + 0.5 × 입지 품질): 입지가 좋아도 발전량이 작으면 높은 점수가 나오지 않음
+  const score = r.E > 0 ? Math.round(100 * pot * (0.5 + 0.5*q)) : 0;
+  return { ...GEN[r.id], ...r, score, quality:Math.round(q*100),
+    criteria:[{ name:'발전 잠재량', value: r.E > 0 ? `${fmt(r.E)} kWh/년` : '—', score:sc(pot), pot:true }, ...crit] };
+}
+
+/* ---------- 3D 표시 ---------- */
+const overlay = new THREE.Group(); scene.add(overlay);
+const rotors = [];
+const plateGeo = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI/2);
+const mastGeo = new THREE.CylinderGeometry(0.06, 0.08, 1.6, 8);
+const rotorGeo = new THREE.CylinderGeometry(0.55, 0.55, 1.3, 16, 1, true);
+const bladeGeo = new THREE.BoxGeometry(0.06, 1.3, 0.22);
+const SHARED_GEO = new Set([plateGeo, mastGeo, rotorGeo, bladeGeo, boxGeo]);
+
+function clearOverlay(){
+  for (const o of [...overlay.children]){
+    overlay.remove(o);
+    o.traverse(n => {
+      if (n.geometry && !SHARED_GEO.has(n.geometry)) n.geometry.dispose();
+      if (n.material) [].concat(n.material).forEach(m => { m.map?.dispose(); m.dispose(); });
+    });
+  }
+  rotors.length = 0;
+}
+function heat(t){
+  const stops = [[0,[0x4c,0x6e,0xf5]],[0.55,[0xfc,0xc4,0x19]],[1,[0xf7,0x67,0x07]]];
+  t = clamp01(t);
+  for (let i = 1; i < stops.length; i++){
+    if (t <= stops[i][0]){
+      const [t0,a] = stops[i-1], [t1,b] = stops[i], f = (t-t0)/(t1-t0);
+      return (Math.round(a[0]+(b[0]-a[0])*f) << 16) | (Math.round(a[1]+(b[1]-a[1])*f) << 8) | Math.round(a[2]+(b[2]-a[2])*f);
+    }
+  }
+  return 0xf76707;
+}
+function addPlates(list){                         // [x, y, z, color]
+  if (!list.length) return;
+  const mat = new THREE.MeshBasicMaterial({ transparent:true, opacity:0.88, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2 });
+  const im = new THREE.InstancedMesh(plateGeo, mat, list.length);
+  const col = new THREE.Color(), o = new THREE.Object3D();
+  list.forEach(([x,y,z,c], i) => {
+    o.position.set(x+0.5, y+1.03, z+0.5); o.updateMatrix();
+    im.setMatrixAt(i, o.matrix); im.setColorAt(i, col.setHex(c));
+  });
+  im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+  im.renderOrder = 4; im.frustumCulled = false;
+  overlay.add(im);
+}
+function addTag(text, x, y, z, bg = '#1d2b27'){
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  const font = 'bold 40px "Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+  g.font = font; const w = Math.ceil(g.measureText(text).width) + 40;
+  c.width = w; c.height = 64;
+  g.font = font; g.fillStyle = bg; g.beginPath(); g.roundRect(0,0,w,64,14); g.fill();
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w/2, 34);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(c), depthTest:false }));
+  s.scale.set(w/64*1.6, 1.6, 1); s.position.set(x, y, z); s.renderOrder = 6;
+  overlay.add(s);
+}
+function addTurbine(x, y, z){
+  const g = new THREE.Group();
+  const mast = new THREE.Mesh(mastGeo, new THREE.MeshStandardMaterial({ color:0x495057 }));
+  mast.position.y = 0.8; mast.castShadow = true; g.add(mast);
+  const rotor = new THREE.Group(); rotor.position.y = 2.25;
+  rotor.add(new THREE.Mesh(rotorGeo, new THREE.MeshBasicMaterial({ color:0x15aabf, transparent:true, opacity:0.22, side:THREE.DoubleSide, depthWrite:false })));
+  const bm = new THREE.MeshStandardMaterial({ color:0x0b7285 });
+  for (let i = 0; i < 3; i++){
+    const a = i * 2*Math.PI/3, b = new THREE.Mesh(bladeGeo, bm);
+    b.position.set(Math.cos(a)*0.5, 0, Math.sin(a)*0.5); b.rotation.y = -a; b.castShadow = true; rotor.add(b);
+  }
+  g.add(rotor); g.position.set(x+0.5, y+1, z+0.5);
+  overlay.add(g); rotors.push(rotor);
+}
+
+function showOverlay(r){
+  clearOverlay();
+  if (!r || !r.overlay) return;
+  const ov = r.overlay;
+  if (ov.type === 'solar') addPlates(ov.cells.map(c => [c.x, c.y, c.z, c.patch < 4 ? 0x868e96 : heat(c.sun)]));
+  if (ov.type === 'wind'){
+    ov.sites.forEach((s, i) => { addTurbine(s.x, s.y, s.z); if (i < 3) addTag(`${s.v.toFixed(1)} m/s`, s.x+0.5, s.y+4.4, s.z+0.5, '#0b7285'); });
+    const [ux,uz] = ov.dir, from = new THREE.Vector3(W/2 + ux*(W/2+6), 14, D/2 + uz*(D/2+6));
+    const arrow = new THREE.ArrowHelper(new THREE.Vector3(-ux, 0, -uz), from, 12, 0x0b7285, 3, 1.8);
+    overlay.add(arrow);
+    addTag(WIND_NAME[SET.wdir], from.x, from.y + 2.5, from.z, '#0b7285');
+  }
+  if (ov.type === 'hydro'){
+    addPlates([...ov.up.map(c => [c.x, c.y, c.z, 0x15aabf]), ...ov.down.map(c => [c.x, c.y, c.z, 0xa5d8ff])]);
+    const m = ov.up[0];
+    addTag(`낙차 ${ov.head}m · ${ov.Q.toFixed(1)}m³/s`, m.x+0.5, m.y + 4, m.z+0.5, '#1864ab');
+  }
+  if (ov.type === 'piezo'){
+    addPlates([...ov.road.map(c => [c.x, c.y, c.z, c.deck ? 0x7048e8 : 0xbe4bdb]), ...ov.walk.map(c => [c.x, c.y, c.z, 0xe599f7])]);
+  }
+  if (ov.type === 'thermo'){
+    const mat = new THREE.MeshBasicMaterial({ color:0xff4b2b, transparent:true, opacity:0.35, depthWrite:false });
+    ov.vents.forEach(v => { const b = new THREE.Mesh(boxGeo, mat.clone()); b.position.set(v.x+0.5, v.y+0.5, v.z+0.5); b.scale.setScalar(1.3); overlay.add(b); });
+    const v = ov.vents[0]; addTag(`ΔT ${SET.dT}°C`, v.x+0.5, v.y+3, v.z+0.5, '#c92a2a');
+  }
+}
+
+/* ---------- 결과 패널 ---------- */
+let results = null, analyzedVersion = -1, activeGen = null;
+
+function analyze(){
+  const t0 = performance.now();
+  if (needRebuild) rebuild();
+  buildOcc();
+  results = [analyzeSolar(), analyzeWind(), analyzeHydro(), analyzePiezo(), analyzeThermo()].map(finalize).sort((a,b) => b.score - a.score || b.E - a.E);
+  analyzedVersion = worldVersion;
+  activeGen = results[0].score > 0 ? results[0].id : null;
+  renderResults();
+  showOverlay(results.find(r => r.id === activeGen));
+  $('help').classList.remove('show');
+  $('results').classList.add('show');
+  toast(`분석 완료 · 1위 ${results[0].name} ${results[0].score}점 (${Math.round(performance.now()-t0)}ms)`);
+}
+function closeResults(){ $('results').classList.remove('show'); clearOverlay(); }
+function onWorldChanged(){
+  if (!results) return;
+  const stale = worldVersion !== analyzedVersion;
+  $('staleNote').hidden = !stale;
+  if (stale) clearOverlay();
+}
+function verdict(s, E){
+  return s >= 60 ? ['추천', '#2b8a3e'] : s >= 35 ? ['검토', '#e67700'] : E > 0 ? ['비추천', '#868e96'] : ['설치 불가', '#ced4da'];
+}
+function renderResults(){
+  $('staleNote').hidden = worldVersion === analyzedVersion;
+  const legend = {
+    solar:'<div class="legend">일조율 (연중 직사광을 받는 비율)<div class="grad"></div><div class="ends"><span>그늘</span><span>50%</span><span>햇빛 충분</span></div></div>',
+    wind:'<div class="legend">풍력기 = 설치 후보 지점, 화살표 = 주풍향</div>',
+    hydro:'<div class="legend">진한 파랑 = 보 위쪽(상류) 수면, 연한 파랑 = 아래쪽 수면</div>',
+    piezo:'<div class="legend">보라 = 도로, 진보라 = 고가·교량 상판, 분홍 = 보도</div>',
+    thermo:'<div class="legend">빨간 상자 = 열전 모듈 설치 환기구</div>',
+  };
+  $('legend').innerHTML = legend[activeGen] || '';
+  $('cards').innerHTML = results.map((r, i) => {
+    const [tag, col] = verdict(r.score, r.E);
+    const hh = r.E / HOUSEHOLD_KWH;
+    return `<div class="card ${r.id === activeGen ? 'on' : ''}" data-id="${r.id}">
+      <div class="ctop"><span class="rank">${i+1}</span><span class="gname">${r.icon} ${r.name}</span><span class="score" style="color:${r.score ? col : '#adb5bd'}">${r.score}<small>점</small></span></div>
+      <div class="bar"><i style="width:${r.score}%;background:${col}"></i></div>
+      <div class="verdict"><span class="tag" style="background:${col}">${tag}</span>${r.E > 0 ? `연 ${fmt(r.E)} kWh · 약 ${hh >= 10 ? Math.round(hh).toLocaleString() : hh.toFixed(hh >= 1 ? 1 : 2)}가구분` : ''}</div>
+      <div class="crit">${r.criteria.map(c => `<div class="crow ${c.pot ? 'pot' : ''}"><span>${c.name}</span><span class="v">${c.value}</span><span class="mini"><i style="width:${c.score}%;background:${col}"></i></span></div>`).join('')}</div>
+      <div class="reason">${r.reason}</div>
+    </div>`;
+  }).join('');
+  document.querySelectorAll('#cards .card').forEach(el => el.onclick = () => {
+    if (worldVersion !== analyzedVersion){ toast('지형이 바뀌었어요. 다시 분석해 주세요'); return; }
+    activeGen = el.dataset.id;
+    renderResults();
+    showOverlay(results.find(r => r.id === activeGen));
+  });
+}
+function renderSettings(){
+  $('settings').innerHTML = SETTINGS_DEF.map(s => `<div class="srow"><label for="set-${s.id}">${s.name}${s.unit ? ` (${s.unit})` : ''}<small>${s.note}</small></label>${
+    s.type === 'select'
+      ? `<select id="set-${s.id}">${s.options.map(([v,l]) => `<option value="${v}" ${SET[s.id]===v?'selected':''}>${l}</option>`).join('')}</select>`
+      : `<input id="set-${s.id}" type="number" step="${s.step}" value="${SET[s.id]}">`
+  }</div>`).join('');
+  SETTINGS_DEF.forEach(s => $('set-'+s.id).onchange = e => {
+    SET[s.id] = s.type === 'select' ? e.target.value : Math.max(0, +e.target.value || 0);
+  });
+}
+renderSettings();
+$('analyzeBtn').onclick = analyze;
+$('reanalyze').onclick = analyze;
+$('reanalyze2').onclick = analyze;
+$('closeResults').onclick = closeResults;
+
+/* ---------------- 시작 ---------------- */
+(function init(){
+  let restored = false;
+  try {
+    const s = localStorage.getItem(STORE_KEY);
+    if (s){ world = deserialize(JSON.parse(s)); restored = true; }
+  } catch(e){}
+  if (!restored || world.size === 0) world = PRESETS.overpass();
+  renderPalette(); rebuild();
+  toast(restored ? '이전 작업을 이어서 불러왔어요' : "'고가도로' 예시 장면으로 시작합니다");
+})();
+
+renderer.setAnimationLoop(() => {
+  if (needRebuild) rebuild();
+  for (const r of rotors) r.rotation.y += 0.04;
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
