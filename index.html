@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>내 앱 모음</title>
+<meta name="theme-color" content="#14122a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="내 앱 모음">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#14122a; --card:#1e1b3a; --card2:#2a2650; --line:#34305e;
+    --text:#f1eeff; --muted:#a29cc9; --accent:#a78bfa; --accent2:#7c5cf0;
+    --safe-t:env(safe-area-inset-top); --safe-b:env(safe-area-inset-bottom);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif}
+  body{background:
+      radial-gradient(900px 500px at 85% -10%, rgba(124,92,240,.28), transparent 60%),
+      radial-gradient(700px 500px at -10% 10%, rgba(96,165,250,.16), transparent 60%),
+      var(--bg);
+    background-attachment:fixed}
+  button,input,textarea{font:inherit;color:inherit}
+
+  header{position:sticky;top:0;z-index:2;
+    padding:calc(var(--safe-t) + 18px) 18px 12px;
+    background:linear-gradient(var(--bg) 70%, transparent)}
+  .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+  h1{margin:0;font-size:27px;letter-spacing:-.6px}
+  .row{display:flex;gap:8px}
+  input[type=search],.field{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);
+    border-radius:14px;padding:12px 14px;font-size:16px;outline:none;width:100%}
+  input:focus,textarea:focus{border-color:var(--accent)}
+  .iconbtn{background:var(--card);border:1px solid var(--line);
+    border-radius:14px;min-width:46px;height:46px;font-size:18px;cursor:pointer}
+  .iconbtn:active{background:var(--card2)}
+  .iconbtn.on{background:var(--accent2);border-color:var(--accent2)}
+
+  main{padding:2px 18px calc(var(--safe-b) + 28px)}
+  .meta{color:var(--muted);font-size:13px;margin:2px 2px 14px}
+  .banner{display:none;margin:0 0 14px;padding:12px 14px;border-radius:14px;
+    background:rgba(167,139,250,.12);border:1px dashed var(--accent);font-size:13px;line-height:1.5;color:#d9ceff}
+  body.editing .banner{display:block}
+  .banner .links{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+  .banner button{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:13px;cursor:pointer}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px}
+  .card{position:relative;background:linear-gradient(160deg,var(--card2),var(--card));
+    border:1px solid var(--line);border-radius:22px;padding:16px;
+    cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:12px;min-height:150px;
+    transition:transform .12s, border-color .12s}
+  .card:active{transform:scale(.97)}
+  body.editing .card{border-color:var(--accent);border-style:dashed}
+  body.editing .card::after{content:"✎";position:absolute;top:10px;right:12px;font-size:14px;color:var(--accent)}
+  .badge{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;overflow:hidden;
+    font-weight:700;font-size:26px;line-height:1;color:#14122a;flex:none;
+    box-shadow:0 6px 16px rgba(0,0,0,.28)}
+  .badge img{width:100%;height:100%;object-fit:cover;display:block}
+  .card b{font-size:16px;line-height:1.3;word-break:keep-all}
+  .card small{color:var(--muted);font-size:12.5px;line-height:1.45;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .empty{color:var(--muted);text-align:center;padding:56px 0;line-height:1.7}
+
+  /* 실행 화면 */
+  #viewer{position:fixed;inset:0;z-index:10;background:#fff;display:none;flex-direction:column}
+  #viewer.open{display:flex}
+  .bar{display:flex;align-items:center;gap:6px;background:var(--bg);color:var(--text);
+    padding:calc(var(--safe-t) + 6px) 8px 6px}
+  .bar button{background:none;border:0;font-size:15px;padding:8px 10px;cursor:pointer;border-radius:10px}
+  .bar button:active{background:var(--card)}
+  .bar .t{flex:1;min-width:0;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+  iframe{flex:1;width:100%;border:0;background:#fff}
+
+  /* 편집 시트 */
+  #sheetWrap,.wrap{position:fixed;inset:0;z-index:20;display:none;background:rgba(5,4,15,.6);
+    align-items:flex-end;justify-content:center}
+  #sheetWrap.open,.wrap.open{display:flex}
+  .sheet{width:100%;max-width:520px;max-height:92vh;overflow-y:auto;background:var(--card);
+    border:1px solid var(--line);border-radius:26px 26px 0 0;
+    padding:20px 20px calc(var(--safe-b) + 20px);animation:up .18s ease-out}
+  @keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+  .sheet h2{margin:0 0 4px;font-size:18px}
+  .sheet .file{color:var(--muted);font-size:12px;margin-bottom:16px;word-break:break-all}
+  .iconrow{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+  .iconrow .badge{width:72px;height:72px;border-radius:22px;font-size:36px}
+  .iconrow .col{flex:1;display:flex;flex-direction:column;gap:8px}
+  .iconrow .btns{display:flex;gap:8px}
+  .btn{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:14px;cursor:pointer}
+  .btn:active{filter:brightness(1.2)}
+  .btn.primary{background:var(--accent2);border-color:var(--accent2);font-weight:600}
+  .btn.ghost{background:none}
+  .emojis{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .emojis button{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card2);font-size:20px;cursor:pointer}
+  .swatches{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  .swatches button{width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+  .swatches button.sel{border-color:#fff;box-shadow:0 0 0 2px var(--bg)}
+  label{display:block;font-size:12.5px;color:var(--muted);margin:0 0 6px 2px}
+  textarea.field{resize:vertical;min-height:84px;line-height:1.45;margin-bottom:16px;display:block}
+  input.field{margin-bottom:14px;display:block}
+  .actions{display:flex;gap:8px}
+  .actions .btn{flex:1;padding:13px}
+  .toast{position:fixed;left:50%;bottom:calc(var(--safe-b) + 28px);transform:translateX(-50%);z-index:30;
+    background:#fff;color:#14122a;padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600;
+    box-shadow:0 8px 24px rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .2s}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>내 앱 모음</h1>
+    <button class="iconbtn" id="editToggle" title="편집 모드">✎</button>
+  </div>
+  <div class="row">
+    <input id="q" type="search" placeholder="프로그램 검색" autocomplete="off">
+    <button class="iconbtn" id="refresh" title="새로고침">↻</button>
+  </div>
+</header>
+<main>
+  <div class="banner" id="banner">
+    편집 모드예요. 수정할 카드를 눌러 아이콘·이름·설명을 바꾸세요.
+    <div id="ghStatus" style="margin-top:6px;font-weight:600"></div>
+    <div class="links">
+      <button id="ghBtn">GitHub 연결</button>
+      <button id="exportBtn">백업 내보내기</button>
+      <button id="importBtn">백업 불러오기</button>
+    </div>
+  </div>
+  <div class="meta" id="meta"></div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<div id="viewer">
+  <div class="bar">
+    <button id="back">‹ 목록</button>
+    <div class="t" id="vtitle"></div>
+    <button id="reload" title="다시 실행">↻</button>
+  </div>
+  <iframe id="frame" allow="fullscreen; clipboard-read; clipboard-write; camera; microphone; geolocation; accelerometer; gyroscope; autoplay"></iframe>
+</div>
+
+<div id="sheetWrap">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <h2>앱 정보 수정</h2>
+    <div class="file" id="sFile"></div>
+
+    <div class="iconrow">
+      <div class="badge" id="sPreview"></div>
+      <div class="col">
+        <input class="field" id="sIcon" placeholder="이모지 또는 글자 (예: 🎮)" style="margin:0" autocomplete="off">
+        <div class="btns">
+          <button class="btn" id="sPick">사진 선택</button>
+          <button class="btn ghost" id="sClearImg">사진 제거</button>
+        </div>
+      </div>
+    </div>
+    <input type="file" id="sFileInput" accept="image/*" hidden>
+    <div class="emojis" id="sEmojis"></div>
+
+    <label>아이콘 배경색</label>
+    <div class="swatches" id="sSwatches"></div>
+
+    <label for="sName">앱 이름</label>
+    <input class="field" id="sName" maxlength="40" autocomplete="off">
+
+    <label for="sDesc">앱 설명</label>
+    <textarea class="field" id="sDesc" maxlength="200"></textarea>
+
+    <div class="actions">
+      <button class="btn ghost" id="sReset">기본값으로</button>
+      <button class="btn" id="sCancel">취소</button>
+      <button class="btn primary" id="sSave">저장</button>
+    </div>
+  </div>
+</div>
+<div id="ghWrap" class="wrap">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <h2>GitHub 연결</h2>
+    <div class="file">연결하면 수정 내용이 저장소의 apps-meta.json에 저장되어 모든 기기에 반영돼요. 토큰은 이 기기 브라우저에만 보관됩니다.</div>
+    <label for="ghRepo">저장소 (아이디/저장소)</label>
+    <input class="field" id="ghRepo" autocomplete="off">
+    <label for="ghBranch">브랜치</label>
+    <input class="field" id="ghBranch" autocomplete="off">
+    <label for="ghToken">Personal Access Token</label>
+    <input class="field" id="ghToken" type="password" autocomplete="off">
+    <div class="actions">
+      <button class="btn ghost" id="ghOff">연결 해제</button>
+      <button class="btn" id="ghCancel">취소</button>
+      <button class="btn primary" id="ghConnect">연결</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+<div class="toast" id="toast"></div>
+
+<script>
+const palette = ["#a78bfa","#60a5fa","#34d399","#fbbf24","#f472b6","#fb923c","#22d3ee","#a3e635"];
+const quickEmojis = ["🎮","🧮","📚","🎨","🎵","⏱️","🤖","📝","🔧","🌍","⚽","🧠"];
+const colorOf = s => palette[[...s].reduce((a,c)=>a+c.charCodeAt(0),0) % palette.length];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = id => document.getElementById(id);
+
+/* ---------- 수정 내용 저장 ----------
+   GitHub 연결됨 → 저장소의 apps-meta.json에 저장 (모든 기기에 반영)
+   연결 안 됨   → 이 기기 브라우저에만 저장 */
+const KEY = "apphub.custom.v1", GH_KEY = "apphub.gh.v1", META_PATH = "apps-meta.json";
+const lsGet = (k, d) => { try{ const v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; }catch(e){ return d; } };
+const lsSet = (k, v) => { try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch(e){ return false; } };
+let local = lsGet(KEY, {}), remote = {}, gh = lsGet(GH_KEY, null);
+try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
+
+const b64enc = s => { let r = ""; new TextEncoder().encode(s).forEach(x => r += String.fromCharCode(x)); return btoa(r); };
+const b64dec = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,"")), c => c.charCodeAt(0)));
+const ghUrl = () => `https://api.github.com/repos/${gh.repo}/contents/${META_PATH}`;
+const ghHead = () => ({Authorization:`Bearer ${gh.token}`, Accept:"application/vnd.github+json"});
+async function ghRead(){
+  const r = await fetch(`${ghUrl()}?ref=${encodeURIComponent(gh.branch)}&t=${Date.now()}`, {headers:ghHead(), cache:"no-store"});
+  if(r.status === 404) return {data:{}, sha:null};
+  if(!r.ok) throw new Error(r.status);
+  const j = await r.json();
+  let data = {}; try{ data = JSON.parse(b64dec(j.content)).apps || {}; }catch(e){}
+  return {data, sha:j.sha};
+}
+// 최신 파일을 읽어 이 앱의 변경만 반영한 뒤 커밋 → 다른 기기의 수정과 충돌하지 않음
+async function ghWrite(mutate, msg){
+  const {data, sha} = await ghRead();
+  mutate(data);
+  const body = {message:msg, content:b64enc(JSON.stringify({version:1, apps:data}, null, 2)), branch:gh.branch};
+  if(sha) body.sha = sha;
+  const r = await fetch(ghUrl(), {method:"PUT", headers:{...ghHead(), "Content-Type":"application/json"}, body:JSON.stringify(body)});
+  if(!r.ok) throw new Error(r.status);
+  remote = data;
+}
+let queue = Promise.resolve();
+const enqueue = fn => (queue = queue.then(fn, fn));
+
+async function loadMeta(){
+  remote = {};
+  try{ const r = await fetch(META_PATH + "?t=" + Date.now(), {cache:"no-store"}); if(r.ok) remote = (await r.json()).apps || {}; }catch(e){}
+  if(gh){ try{ remote = (await ghRead()).data; }catch(e){ toast("GitHub에서 수정 내용을 읽지 못했어요"); } }
+}
+const cget = f => (gh ? remote[f] : (local[f] || remote[f])) || {};
+
+async function persist(file, c){
+  if(gh){
+    if(c) remote[file] = c; else delete remote[file];
+    render(); toast("GitHub에 저장 중…");
+    try{
+      await enqueue(() => ghWrite(d => { if(c) d[file] = c; else delete d[file]; }, `앱 정보 수정: ${file}`));
+      delete local[file]; lsSet(KEY, local); render();
+      toast("GitHub에 저장했어요 · 다른 기기엔 1~2분 뒤 반영");
+    }catch(e){
+      toast("GitHub 저장 실패 — 토큰·권한을 확인하세요");
+      await loadMeta(); render();
+    }
+  }else{
+    if(c) local[file] = c; else delete local[file];
+    const ok = lsSet(KEY, local); render();
+    toast(ok ? "이 기기에만 저장했어요 (GitHub 미연결)" : "저장 공간이 부족하거나 막혀 있어요");
+  }
+}
+function updateGhStatus(){
+  $("ghStatus").textContent = gh ? `✓ GitHub 연결됨 (${gh.repo})` : "GitHub 미연결 — 지금은 이 기기에만 저장돼요";
+}
+
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(()=>t.classList.remove("show"), 2200);
+}
+const firstChar = s => { const a = [...String(s).trim()]; return a[0] || "?"; };
+function firstGrapheme(s){
+  s = String(s).trim();
+  if(window.Intl && Intl.Segmenter){
+    for(const g of new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(s)) return g.segment;
+    return "";
+  }
+  return [...s].slice(0,2).join("");
+}
+
+/* 원본(apps.json) + 사용자 수정값을 합친 표시용 정보 */
+function view(a){
+  const c = cget(a.file);
+  return {
+    file: a.file,
+    name: c.name || a.title,
+    desc: c.desc !== undefined ? c.desc : (a.description || ""),
+    icon: c.icon || "",
+    img: c.img || "",
+    color: c.color || colorOf(a.file),
+  };
+}
+function badgeHTML(v){
+  if(v.img) return `<span class="badge" style="background:${esc(v.color)}"><img src="${esc(v.img)}" alt=""></span>`;
+  return `<span class="badge" style="background:${esc(v.color)}">${esc(v.icon || firstChar(v.name))}</span>`;
+}
+
+/* ---------- 목록 ---------- */
+let apps = [];
+async function load(){
+  $("meta").textContent = "불러오는 중…";
+  try{
+    const r = await fetch("apps.json?t=" + Date.now(), {cache:"no-store"});
+    if(!r.ok) throw new Error(r.status);
+    const data = await r.json();
+    apps = data.apps || [];
+    const when = data.builtAt ? new Date(data.builtAt).toLocaleString("ko-KR",{dateStyle:"short",timeStyle:"short"}) : "";
+    $("meta").textContent = `${apps.length}개 · 마지막 업데이트 ${when}`;
+    await loadMeta();
+  }catch(e){
+    apps = [];
+    $("meta").textContent = "목록을 불러오지 못했어요. ↻를 눌러 다시 시도하세요.";
+  }
+  render();
+  route();
+}
+
+function render(){
+  const q = $("q").value.trim().toLowerCase();
+  const list = apps.map(view).filter(v => !q || (v.name + " " + v.desc + " " + v.file).toLowerCase().includes(q));
+  $("grid").innerHTML = list.length ? list.map(v => `
+    <button class="card" data-file="${esc(v.file)}">
+      ${badgeHTML(v)}
+      <b>${esc(v.name)}</b>
+      ${v.desc ? `<small>${esc(v.desc)}</small>` : ""}
+    </button>`).join("")
+    : `<div class="empty" style="grid-column:1/-1">${apps.length ? "검색 결과가 없어요." : "아직 프로그램이 없어요.<br>apps 폴더에 HTML 파일을 올려 보세요."}</div>`;
+}
+
+/* ---------- 실행 화면 ---------- */
+function route(){
+  const m = location.hash.match(/^#\/(.+)$/);
+  const file = m ? decodeURIComponent(m[1]) : null;
+  const app = file && apps.find(a => a.file === file);
+  if(app){
+    $("vtitle").textContent = view(app).name;
+    const src = "apps/" + encodeURIComponent(app.file);
+    if(current !== src) mountFrame(src);
+    $("viewer").classList.add("open");
+    document.title = view(app).name;
+  }else{
+    $("viewer").classList.remove("open");
+    mountFrame(null);
+    document.title = "내 앱 모음";
+  }
+}
+let current = null;
+function mountFrame(src){
+  current = src;
+  const old = $("frame");
+  const f = document.createElement("iframe");
+  f.id = "frame";
+  f.setAttribute("allow", old.getAttribute("allow"));
+  if(src) f.src = src;
+  old.replaceWith(f);
+}
+
+/* ---------- 편집 모드 ---------- */
+let editing = false;
+function setEditing(on){
+  editing = on;
+  document.body.classList.toggle("editing", on);
+  $("editToggle").classList.toggle("on", on);
+}
+$("editToggle").onclick = () => setEditing(!editing);
+
+$("grid").addEventListener("click", e => {
+  const c = e.target.closest(".card"); if(!c) return;
+  if(editing) openSheet(c.dataset.file);
+  else location.hash = "#/" + encodeURIComponent(c.dataset.file);
+});
+
+/* ---------- 편집 시트 ---------- */
+let sFile = null, draft = null;
+$("sEmojis").innerHTML = quickEmojis.map(e => `<button type="button" data-e="${e}">${e}</button>`).join("");
+$("sSwatches").innerHTML = palette.map(c => `<button type="button" data-c="${c}" style="background:${c}"></button>`).join("");
+
+function openSheet(file){
+  const a = apps.find(x => x.file === file); if(!a) return;
+  sFile = file;
+  const v = view(a);
+  draft = {icon:v.icon, img:v.img, color:v.color};
+  $("sFile").textContent = file;
+  $("sName").value = v.name;
+  $("sName").placeholder = a.title;
+  $("sDesc").value = v.desc;
+  $("sDesc").placeholder = a.description || "이 앱을 설명하는 짧은 글";
+  $("sIcon").value = v.icon;
+  drawDraft();
+  $("sheetWrap").classList.add("open");
+}
+function closeSheet(){ $("sheetWrap").classList.remove("open"); sFile = null; }
+function drawDraft(){
+  const name = $("sName").value || (apps.find(x=>x.file===sFile)||{}).title || "";
+  $("sPreview").style.background = draft.color;
+  $("sPreview").innerHTML = draft.img ? `<img src="${esc(draft.img)}" alt="">` : esc(draft.icon || firstChar(name));
+  [...$("sSwatches").children].forEach(b => b.classList.toggle("sel", b.dataset.c === draft.color));
+}
+$("sIcon").addEventListener("input", e => {
+  draft.icon = firstGrapheme(e.target.value);
+  if(draft.icon) draft.img = "";
+  drawDraft();
+});
+$("sName").addEventListener("input", drawDraft);
+$("sEmojis").addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return;
+  draft.icon = b.dataset.e; draft.img = ""; $("sIcon").value = draft.icon; drawDraft();
+});
+$("sSwatches").addEventListener("click", e => {
+  const b = e.target.closest("button"); if(!b) return;
+  draft.color = b.dataset.c; drawDraft();
+});
+$("sPick").onclick = () => $("sFileInput").click();
+$("sClearImg").onclick = () => { draft.img = ""; drawDraft(); };
+$("sFileInput").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if(!f) return;
+  try{ draft.img = await shrink(f, 128); $("sIcon").value = ""; draft.icon = ""; drawDraft(); }
+  catch(err){ toast("이미지를 읽지 못했어요"); }
+});
+// 사진을 정사각형으로 잘라 작게 줄여서 저장 (저장 공간 절약)
+function shrink(file, size){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const s = Math.min(im.width, im.height), c = document.createElement("canvas");
+      c.width = c.height = size;
+      c.getContext("2d").drawImage(im, (im.width-s)/2, (im.height-s)/2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      let out = c.toDataURL("image/webp", .8);
+      if(!out.startsWith("data:image/webp")) out = c.toDataURL("image/jpeg", .8);
+      res(out);
+    };
+    im.onerror = rej; im.src = url;
+  });
+}
+$("sSave").onclick = () => {
+  const a = apps.find(x => x.file === sFile); if(!a) return closeSheet();
+  const c = {};
+  const name = $("sName").value.trim(), desc = $("sDesc").value.trim();
+  if(name && name !== a.title) c.name = name;
+  if(desc !== (a.description || "")) c.desc = desc;
+  if(draft.img) c.img = draft.img; else if(draft.icon) c.icon = draft.icon;
+  if(draft.color !== colorOf(a.file)) c.color = draft.color;
+  const file = sFile; closeSheet();
+  persist(file, Object.keys(c).length ? c : null);
+};
+$("sReset").onclick = () => { if(!sFile) return; const f = sFile; closeSheet(); persist(f, null); };
+$("sCancel").onclick = closeSheet;
+$("sheetWrap").addEventListener("click", e => { if(e.target.id === "sheetWrap") closeSheet(); });
+document.addEventListener("keydown", e => { if(e.key === "Escape"){ closeSheet(); $("ghWrap").classList.remove("open"); } });
+
+/* ---------- 백업 ---------- */
+$("exportBtn").onclick = () => {
+  const all = {...remote, ...(gh ? {} : local)};
+  const blob = new Blob([JSON.stringify({version:1, apps:all}, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "내앱모음-백업.json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if(!f) return;
+  try{
+    const data = JSON.parse(await f.text());
+    const items = data.apps || data.custom;
+    if(!items || typeof items !== "object") throw 0;
+    if(gh){
+      await enqueue(() => ghWrite(d => Object.assign(d, items), "백업 불러오기"));
+    }else{
+      local = {...local, ...items}; lsSet(KEY, local);
+    }
+    render(); toast("백업을 불러왔어요");
+  }catch(err){ toast("백업 파일이 올바르지 않거나 저장에 실패했어요"); }
+});
+
+/* ---------- GitHub 연결 창 ---------- */
+$("ghBtn").onclick = () => {
+  $("ghRepo").value = gh ? gh.repo : "dowonkim013-beep/html_hub";
+  $("ghBranch").value = gh ? gh.branch : "main";
+  $("ghToken").value = "";
+  $("ghToken").placeholder = gh ? "저장된 토큰 사용 중 (바꿀 때만 입력)" : "github_pat_...";
+  $("ghWrap").classList.add("open");
+};
+$("ghCancel").onclick = () => $("ghWrap").classList.remove("open");
+$("ghWrap").addEventListener("click", e => { if(e.target.id === "ghWrap") $("ghWrap").classList.remove("open"); });
+$("ghOff").onclick = async () => {
+  gh = null; try{ localStorage.removeItem(GH_KEY); }catch(e){}
+  $("ghWrap").classList.remove("open"); updateGhStatus(); await loadMeta(); render(); toast("연결을 해제했어요");
+};
+$("ghConnect").onclick = async () => {
+  const repo = $("ghRepo").value.trim(), branch = $("ghBranch").value.trim() || "main";
+  const token = $("ghToken").value.trim() || (gh && gh.token);
+  if(!repo || !token) return toast("저장소와 토큰을 입력하세요");
+  const prev = gh; gh = {repo, branch, token};
+  try{
+    const r = await fetch(`https://api.github.com/repos/${repo}`, {headers:ghHead()});
+    if(!r.ok) throw new Error("repo " + r.status);
+    await ghRead();
+    const mine = local;
+    if(Object.keys(mine).length){            // 연결 전에 이 기기에 저장해 둔 수정 내용을 올림
+      await ghWrite(d => Object.assign(d, mine), "이 기기의 수정 내용 올리기");
+      local = {}; lsSet(KEY, local);
+    }
+    lsSet(GH_KEY, gh);
+    $("ghWrap").classList.remove("open"); updateGhStatus(); await loadMeta(); render(); toast("GitHub에 연결했어요");
+  }catch(err){
+    gh = prev; toast("연결 실패 — 저장소 이름·토큰·권한(Contents 읽기/쓰기)을 확인하세요");
+  }
+};
+
+/* ---------- 기본 동작 ---------- */
+$("back").onclick = () => history.length > 1 && location.hash ? history.back() : (location.hash = "");
+$("reload").onclick = () => { if(current) mountFrame(current.split("?")[0] + "?t=" + Date.now()); };
+$("refresh").onclick = load;
+$("q").addEventListener("input", render);
+window.addEventListener("hashchange", route);
+document.addEventListener("visibilitychange", () => { if(!document.hidden && !location.hash) load(); });
+updateGhStatus();
+load();
+</script>
+</body>
+</html>
