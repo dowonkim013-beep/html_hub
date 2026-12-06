@@ -1,0 +1,1977 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기하 풀이 보기 v14</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;}
+:root[data-theme="light"]{color-scheme:light}
+:root[data-theme="dark"]{color-scheme:dark}
+:root{
+  --bg:light-dark(#f4f5f7,#14161a);--card:light-dark(#ffffff,#1d2026);--ink:light-dark(#1b1f27,#e9ecf1);
+  --mute:light-dark(#69707d,#9aa1ad);--line:light-dark(#e2e5ea,#2c3038);--accent:#2f6fed;
+  --ok:#14995b;--bad:#d33b3b;--soft:light-dark(#eef3ff,#243048)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif}
+header{padding:10px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#userBox{margin-left:auto;display:flex;gap:8px;align-items:center}
+.iconbtn{min-height:40px;min-width:40px;padding:0;display:grid;place-items:center;border-radius:50%}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:grid;place-items:center;z-index:50;padding:16px}
+.modal[hidden]{display:none}
+.sheet{background:var(--card);color:var(--ink);border-radius:14px;width:min(460px,100%);max-height:90vh;overflow:auto;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.setRow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.setRow:last-child{border-bottom:0}
+.setRow small{color:var(--mute);font-size:13px}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+.seg button{border:0;border-radius:0;min-height:36px;font-size:14px;padding:0 12px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.switch{width:52px;min-height:30px;height:30px;border-radius:999px;padding:0;position:relative;background:var(--line);border:0;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.switch[aria-checked="true"]{background:var(--accent)}
+.switch[aria-checked="true"]::after{left:25px}
+body[data-font="s"] #desc,body[data-font="s"] #probText{font-size:14px}
+body[data-font="l"] #desc,body[data-font="l"] #probText{font-size:19px}
+.profile{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px 0 6px;border-radius:999px}
+.av{width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.av.big{width:48px;height:48px;font-size:20px}
+.profTop{display:flex;gap:12px;align-items:center;margin:8px 0 14px}
+.profTop small{color:var(--mute)}
+h3{font-size:15px;margin:14px 0 6px}
+.fld{display:grid;gap:4px;font-size:14px;font-weight:500;margin-bottom:10px}
+.fld input{font:inherit;font-size:16px;font-weight:400;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:0 12px;background:var(--bg);color:var(--ink)}
+.fld input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.linkbtn{border:0;background:none;color:var(--accent);min-height:auto;padding:0;font-size:14px;text-decoration:underline}
+.hist{list-style:none;margin:0;padding:0;display:grid;gap:6px;max-height:32vh;overflow:auto}
+.hist li{display:flex;gap:6px}
+.hist .open{flex:1;text-align:left;display:grid;gap:2px;padding:8px 12px;min-height:52px}
+.hist .open small{color:var(--mute);font-size:12px}
+.hist .del{min-width:44px;padding:0;color:var(--mute)}
+.hist .none{color:var(--mute);font-size:14px;padding:8px 0}
+.stepHead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.flags{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.savebtn{display:inline-flex;align-items:center;gap:4px}
+.savebtn svg{fill:none;flex:none}
+.savebtn[aria-pressed="true"]{color:var(--accent);border-color:var(--accent);background:var(--soft);font-weight:700}
+.savebtn[aria-pressed="true"] svg{fill:currentColor}
+h3 .bm,h2 .bm{vertical-align:-3px;color:var(--accent);margin-right:6px}
+.hist.big{max-height:60vh}
+#savedOpen{position:relative}
+#savedOpen .badge{position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 4px;border-radius:999px;background:var(--accent);color:#fff;font-size:11px;font-weight:700;line-height:17px;text-align:center}
+.seg.icons button{min-width:48px;display:grid;place-items:center}
+.seg.icons svg{display:block}
+h3 small{font-weight:400;color:var(--mute);font-size:12px;margin-left:4px}
+.hist .del.armed{color:var(--bad);font-weight:700;min-width:56px;font-size:13px}
+.impb{color:#a16207;font-weight:700;font-size:13px;background:#fff6d6;border:1px solid #f2b705;border-radius:999px;padding:3px 10px;white-space:nowrap}
+.confbtn[aria-pressed="true"]{color:#7e22ce;border-color:#a855f7;background:#f3e8ff;font-weight:700}
+ol .mk{font-weight:700}.mk.s{color:#ca8a04}.mk.q{color:#9333ea}
+#pdfMsg{margin:6px 0 0}
+@media (prefers-reduced-motion:reduce){.switch::after{transition:none}}
+header h1{margin:0;font-size:20px}
+header span{color:var(--mute);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:16px;padding:0 20px 20px;height:calc(100vh - 56px);min-height:560px}
+#stage{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;position:relative}
+#ggb{position:absolute;inset:0;z-index:0;isolation:isolate}
+#loadmsg{position:absolute;inset:0;display:grid;place-items:center;color:#69707d;text-align:center;padding:20px}
+aside{display:flex;flex-direction:column;gap:12px;overflow:auto}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tabs button{font-size:14px;padding:0 4px}
+.tabs button{font-weight:500}
+.tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.pane{display:none;flex-direction:column;gap:12px}
+.pane.on{display:flex}
+h2{margin:0 0 6px;font-size:17px}
+.hint{color:var(--mute);font-size:14px;margin:4px 0 0}
+textarea{width:100%;font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);color:var(--ink);resize:vertical}
+textarea.code{font:13px/1.45 ui-monospace,Consolas,monospace}
+label.chk{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:8px;cursor:pointer}
+label.chk input{width:18px;height:18px}
+button{font:inherit;font-size:15px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.row .grow{flex:1}
+.msg{font-size:14px;white-space:pre-line;margin:8px 0 0}
+.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}
+.count{color:var(--mute);font-size:13px}
+#title{margin:4px 0 8px;font-size:20px;line-height:1.3;display:flex;gap:8px;align-items:center}
+#title i{width:12px;height:12px;border-radius:50%;flex:none}
+#desc{margin:0;white-space:pre-line;line-height:1.8}
+.ref{border-bottom:1.5px dashed var(--mute);cursor:pointer;padding:0 1px;border-radius:3px}
+.ref:hover,.ref.focus{color:#dc2626;font-weight:700;border-bottom:2px solid #dc2626;background:rgba(220,38,38,.08)}
+#refHint{color:var(--mute);font-size:13px;margin:8px 0 0}
+ol{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:4px}
+ol.h{display:flex;overflow-x:auto;gap:6px;padding-bottom:6px;scrollbar-width:thin}
+ol.h li{flex:none}
+ol.h button{width:auto;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;white-space:nowrap;gap:6px}
+ol.h .t{display:none}
+ol.h button.on .t{display:inline-block;max-width:11em;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+button.small{min-height:34px;font-size:13px;padding:0 10px}
+#checkBox{margin-top:10px}
+#checkBox summary{cursor:pointer;font-size:14px;color:var(--mute)}
+fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
+legend{font-weight:700;margin-bottom:8px}
+label.radio{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:12px;cursor:pointer}
+label.radio:has(input:checked){border-color:var(--accent);background:var(--soft)}
+label.radio input{width:18px;height:18px;margin-top:3px;flex:none}
+label.radio small{color:var(--mute);font-size:13px}
+ol button{width:100%;text-align:left;border:0;background:transparent;display:flex;gap:10px;align-items:center;min-height:38px}
+ol button.on{background:var(--soft);font-weight:700}
+ol button i{width:10px;height:10px;border-radius:50%;flex:none}
+#answer{font-size:18px;font-weight:700;margin:0}
+.checks{margin:10px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:14px}
+.checks li b{margin-right:6px}
+.probHead{display:flex;justify-content:space-between;align-items:center}
+.xbtn{min-height:36px;min-width:36px;padding:0;border:0;background:transparent;font-size:18px;color:var(--mute)}
+#probText{margin:4px 0 0;white-space:pre-line;max-height:30vh;overflow:auto}
+#openProb{align-self:flex-start}
+button.toggle[aria-pressed="true"]{background:var(--soft);border-color:var(--accent);color:var(--accent);font-weight:500}
+.empty{color:var(--mute);text-align:center;padding:20px 0}
+/* ── 학습 모드 ── */
+.modeSeg{width:100%}
+.modeSeg button{flex:1;min-height:42px;font-size:15px;font-weight:500}
+.modeSeg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.learnBar{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin:-2px 0 6px}
+.blank{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;vertical-align:middle;margin:2px 1px}
+.blank button,.drawBlank{white-space:nowrap}
+.blank input{font:inherit;font-size:15px;width:9.5em;min-height:34px;padding:0 8px;border:2px dashed var(--accent);border-radius:8px;background:var(--soft);color:var(--ink)}
+.blank input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+.blank input.wrong{border-color:var(--bad);animation:shake .3s}
+.blank .bOk,.blank .bShow{min-height:34px;padding:0 9px;font-size:13px}
+.ox{display:inline-block;font-weight:900;font-size:20px;line-height:1;min-width:20px;text-align:center;vertical-align:middle;margin:0 2px}
+.ox.o{color:var(--ok)}.ox.x{color:var(--bad)}
+.dbJudge{display:flex;align-items:center;gap:6px}
+.drawBlank{min-height:34px;padding:0 10px;font-size:14px;border:2px dashed #f59e0b;background:light-dark(#fff8e6,#3a2f14);color:light-dark(#92400e,#fbbf24);border-radius:8px;font-weight:500}
+.drawBlank.active{border-style:solid;background:#f59e0b;color:#fff}
+.filled{font-weight:700;border-radius:4px;padding:0 3px}
+.filled.ok{color:var(--ok);background:light-dark(#e6f6ee,#123526)}
+.filled.shown{color:light-dark(#b45309,#fbbf24);background:light-dark(#fff3dc,#3a2f14)}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+#drawBar{position:absolute;left:10px;right:10px;top:10px;z-index:1000;pointer-events:auto;background:var(--card);color:var(--ink);border:2px solid #f59e0b;border-radius:12px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.dbHead{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
+.dbTools{display:flex;gap:6px;overflow-x:auto;padding:6px 0;scrollbar-width:thin}
+.dbTools button{flex:none;min-height:36px;font-size:13px;padding:0 10px}
+.dbTools button[aria-pressed="true"]{background:#f59e0b;border-color:#f59e0b;color:#fff;font-weight:700}
+.dbRow{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.dbBtns{display:flex;gap:6px}
+.dbMsg{font-size:13px;color:var(--mute)}
+.dbMsg.ok{color:var(--ok);font-weight:700}.dbMsg.bad{color:var(--bad)}
+@media (prefers-reduced-motion:reduce){.blank input.wrong{animation:none}}
+@media(max-width:860px){
+  main{grid-template-columns:1fr;height:auto}
+  #stage{height:58vh;min-height:340px}
+  aside{overflow:visible}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>기하 풀이 보기 <small style="font-weight:400;color:var(--mute)">v14</small></h1>
+  <span>문제 → 프롬프트 복사 → AI 답변 붙여넣기 → 단계별 작도</span>
+  <div id="userBox"></div>
+  <button id="savedOpen" class="iconbtn" aria-label="저장한 문제 보기" title="저장한 문제 보기"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg></button>
+  <button id="gear" class="iconbtn" aria-label="설정" title="설정"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+<main>
+  <div id="stage"><div id="ggb"></div>
+    <div id="drawBar" hidden>
+      <div class="dbHead"><b id="dbTitle"></b><button id="dbClose" class="xbtn" aria-label="그리기 닫기">✕</button></div>
+      <div class="dbTools" id="dbTools"></div>
+      <div class="dbRow"><span id="dbMsg" class="dbMsg"></span>
+        <span class="dbBtns"><button id="dbUndo" class="small">되돌리기</button><button id="dbShow" class="small">정답 확인</button><span class="dbJudge"><button id="dbJudge" class="small primary">채점하기</button><span id="dbOX" class="ox" aria-live="polite"></span></span></span></div>
+    </div><div id="loadmsg">GeoGebra 불러오는 중…<br>(인터넷 연결이 필요합니다)</div></div>
+  <aside>
+    <div class="tabs" role="tablist">
+      <button data-tab="p1" class="on">① 문제·풀이</button>
+      <button data-tab="p2">② AI 답변</button>
+      <button data-tab="p3">③ 풀이 보기</button>
+    </div>
+
+    <section class="pane on" id="p1">
+      <div class="card">
+        <h2>문제</h2>
+        <textarea id="problem" rows="6" placeholder="예) 삼각형 ABC에서 AB=6, AC=8, ∠A=90°이다. 점 A에서 변 BC에 내린 수선의 발을 H라 할 때, AH의 길이를 구하시오."></textarea>
+        <h2 style="margin-top:14px">풀이 <span style="font-weight:400;font-size:14px;color:var(--mute)">(선택)</span></h2>
+        <textarea id="solution" rows="7" placeholder="가지고 있는 풀이(해설)를 붙여넣으면 그 풀이 흐름 그대로 그림으로 그려요.&#10;비워 두면 AI가 직접 풀어요."></textarea>
+        <label class="chk"><input type="checkbox" id="hasImg"> 문제·풀이 그림(사진)도 AI에 같이 첨부할게요</label>
+        <div class="row"><button id="mkPrompt" class="primary grow">프롬프트 만들기</button></div>
+      </div>
+      <div class="card" id="promptCard" hidden>
+        <h2>AI에 보낼 프롬프트</h2>
+        <textarea id="prompt" class="code" rows="10" readonly></textarea>
+        <div class="row"><button id="copyPrompt" class="primary grow">복사하기</button><button id="toP2">답변 붙여넣으러 가기 ▶</button></div>
+        <p class="hint">ChatGPT·Gemini·Claude 등에 붙여넣으세요(그림이 있으면 같이 첨부). 생각하는(추론) 모델이 더 정확해요. 답변 전체를 복사해서 ②에 붙여넣으면 됩니다.</p>
+        <p class="msg" id="copyMsg"></p>
+      </div>
+    </section>
+
+    <section class="pane" id="p2">
+      <div class="card">
+        <h2>AI 답변 붙여넣기</h2>
+        <textarea id="reply" class="code" rows="14" placeholder="AI가 준 답변(JSON)을 통째로 붙여넣으세요. 앞뒤에 설명이나 ``` 가 섞여 있어도 괜찮아요."></textarea>
+        <div class="row"><button id="draw" class="primary grow">그리기</button><button id="sample">예시(내심)</button></div>
+        <p class="msg" id="drawMsg"></p>
+        <div class="row" id="fixRow" hidden><button id="copyFix" class="grow">AI에 보낼 수정 요청 복사</button></div>
+        <p class="hint" id="fixHint" hidden>같은 AI 대화창에 붙여넣으면 고친 JSON을 다시 줍니다. 그걸 위 칸에 붙여넣고 다시 그리세요.</p>
+      </div>
+    </section>
+
+    <section class="pane" id="p3">
+      <div class="seg modeSeg" role="group" aria-label="보기 모드">
+        <button data-mode="understand">풀이 이해 모드</button>
+        <button data-mode="learn">학습 모드</button>
+      </div>
+      <div class="card" id="probCard" hidden>
+        <div class="probHead"><span class="count">문제</span><button id="closeProb" class="xbtn" aria-label="문제 닫기">✕</button></div>
+        <p id="probText"></p>
+      </div>
+      <button id="openProb" hidden>문제 보기</button>
+      <div class="card" id="viewer">
+        <div class="empty" id="noSteps">아직 그린 풀이가 없어요. ②에서 AI 답변을 붙여넣고 <b>그리기</b>를 누르세요.</div>
+        <div id="stepBox" hidden>
+          <div class="stepHead"><span class="count" id="count"></span><span class="flags"><button id="saveBtn" class="small savebtn" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg><span id="saveTxt">저장</span></button><span id="impBadge" class="impb" hidden title="AI가 표시한 핵심 단계">★ 중요</span><button id="confBtn" class="small confbtn" aria-pressed="false">? 헷갈림</button></span></div>
+          <h2 id="title"></h2>
+          <div class="learnBar" id="learnBar" hidden><span id="learnProg"></span><button id="learnReset" class="linkbtn">다시 풀기</button></div>
+          <p id="desc"></p>
+          <div class="row">
+            <button id="prev">◀ 이전</button>
+            <button id="next" class="primary grow">다음 ▶</button>
+          </div>
+          <div class="row"><button id="fit" class="grow">화면 맞춤</button><button id="autoFit" class="grow toggle" aria-pressed="true">자동 맞춤 켜짐</button></div>
+        </div>
+      </div>
+      <div class="card" id="ansCard" hidden>
+        <div class="count">최종 답</div>
+        <button id="ansShow" class="small" hidden>최종 답 보기</button>
+        <p id="answer"></p>
+        <p id="note" class="msg bad" hidden></p>
+        <details id="checkBox" hidden><summary id="checkSum"></summary><ul class="checks" id="checks"></ul></details>
+      </div>
+      <div class="card" id="listCard" hidden>
+        <div class="count">단계 목록</div>
+        <ol id="list" class="h"></ol>
+      </div>
+      <div class="card" id="pdfCard" hidden>
+        <div class="count">PDF로 정리</div>
+        <div class="row" style="margin-top:6px"><button id="pdfAll" class="grow">PDF로 정리 저장</button><button id="pdfConf" class="grow" hidden>? 헷갈린 단계만 PDF</button></div>
+        <p class="msg" id="pdfMsg"></p>
+      </div>
+    </section>
+
+  </aside>
+</main>
+
+<div id="setWrap" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+    <div class="probHead"><h2 id="setTitle" style="margin:0">설정</h2><button id="setClose" class="xbtn" aria-label="설정 닫기">✕</button></div>
+    <div id="setRows"></div>
+    <div class="setRow" style="flex-wrap:wrap"><span style="flex:1 1 220px">사용자 정보 파일<br><small id="infoStatus"></small></span><span id="infoBtns" style="display:flex;gap:6px;flex-wrap:wrap"></span></div>
+    <div class="setRow"><span>저장된 입력 지우기<br><small>문제·풀이·AI 답변 칸을 비워요</small></span><button id="resetInputs" class="small">지우기</button></div>
+  </div>
+</div>
+
+<div id="authWrap" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="authTitle">
+    <div class="probHead"><h2 id="authTitle" style="margin:0">로그인</h2><button class="xbtn" data-close aria-label="닫기">✕</button></div>
+    <form id="authForm" novalidate style="margin-top:12px">
+      <label class="fld" id="fName">이름(닉네임)<input id="aName" maxlength="20" autocomplete="nickname"></label>
+      <label class="fld">아이디<input id="aId" maxlength="20" autocomplete="username" placeholder="영문·숫자 3~20자" autocapitalize="off" spellcheck="false"></label>
+      <label class="fld">비밀번호<input id="aPw" type="password" autocomplete="current-password" placeholder="6자 이상"></label>
+      <label class="fld" id="fPw2">비밀번호 확인<input id="aPw2" type="password" autocomplete="new-password"></label>
+      <label class="chk" id="fKeep"><input type="checkbox" id="aKeep" checked> 로그인 상태 유지</label>
+      <p class="msg bad" id="authMsg"></p>
+      <button class="primary" id="authSubmit" type="submit" style="width:100%;margin-top:6px">로그인</button>
+    </form>
+    <p class="hint" style="text-align:center"><span id="authSwitchTxt"></span> <button id="authSwitch" class="linkbtn"></button></p>
+    <p class="hint" style="text-align:center">계정과 기록은 사용자 정보 파일에 저장돼요. <button id="infoOpen2" class="linkbtn">정보 파일 열기</button></p>
+  </div>
+</div>
+
+<div id="savedWrap" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="savedTitle">
+    <div class="probHead"><h2 id="savedTitle" style="margin:0"><svg class="bm" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg>저장한 문제 <span class="count" id="savedCount"></span></h2><button class="xbtn" data-close aria-label="닫기">✕</button></div>
+    <p class="hint" id="savedHint">누르면 그 풀이를 다시 그려요. 헷갈림(?) 표시도 그대로 남아 있어요.</p>
+    <ul class="hist big" id="savedList"></ul>
+    <div class="row" id="savedLogin" hidden><button id="savedLoginBtn" class="primary grow">로그인하기</button></div>
+  </div>
+</div>
+
+<div id="profWrap" class="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="profTitle">
+    <div class="probHead"><h2 id="profTitle" style="margin:0">내 프로필</h2><button class="xbtn" data-close aria-label="닫기">✕</button></div>
+    <div class="profTop"><span class="av big" id="pAv"></span><div><b id="pName"></b><br><small id="pMeta"></small></div></div>
+    <button id="profSaved" class="savebtn" style="width:100%;justify-content:center"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg><span id="profSavedTxt">저장한 문제 보기</span></button>
+    <h3>최근 풀이 기록<small>최근 3개만 남고 나머지는 자동으로 지워져요</small></h3>
+    <ul class="hist" id="histList"></ul>
+    <p class="msg" id="profMsg"></p>
+    <div class="row"><button id="logout" class="grow">로그아웃</button><button id="delUser" class="small" style="color:var(--bad)">회원 탈퇴</button></div>
+  </div>
+</div>
+<input type="file" id="impUser" accept=".json,application/json" hidden>
+
+<script src="https://www.geogebra.org/apps/deployggb.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+// ═════════ 사용자 정보 저장 (UserStore) ═════════
+// 모든 사용자의 정보는 "사용자 정보 파일" 하나(geometry_solver_users.json)에 저장된다.
+// 브라우저(localStorage)에도 같은 내용을 복사해 두고, 파일이 연결돼 있으면 바뀔 때마다 파일에 자동 저장한다.
+// 나중에 서버로 옮길 때는 이 모듈(Users, InfoFile)만 바꾸면 된다.
+// 파일 구조: { app:"geometry_solver", version:1, updatedAt, users: { [아이디]: { id, name, salt, hash, algo, createdAt,
+//              kv:{problem,solution,reply,settings},
+//              history:[최근 3개만 {id, ts, problem, solution, reply, answer, steps, confused:[단계번호]}],
+//              saved:[책갈피로 저장한 문제, 개수 제한 없음 {id, ts, problem, solution, reply, answer, steps, confused:[단계번호]}] } } }
+const HIST_MAX = 3;
+const DBKEY = "gsolver_db", SESSKEY = "gsolver_session";
+const randHex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, "0")).join("");
+const toHex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+const HAS_SUBTLE = !!(window.crypto && crypto.subtle && crypto.subtle.importKey);
+
+// crypto.subtle이 없는 환경용 SHA-256
+function sha256js(str){
+  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const bytes = [...new TextEncoder().encode(str)], len = bytes.length * 8;
+  bytes.push(0x80); while (bytes.length % 64 !== 56) bytes.push(0);
+  for (let i = 7; i >= 0; i--) bytes.push(i > 3 ? 0 : (len >>> (i * 8)) & 255);
+  let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const r = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let o = 0; o < bytes.length; o += 64){
+    const W = new Array(64);
+    for (let i = 0; i < 16; i++) W[i] = (bytes[o+i*4] << 24) | (bytes[o+i*4+1] << 16) | (bytes[o+i*4+2] << 8) | bytes[o+i*4+3];
+    for (let i = 16; i < 64; i++){
+      const s0 = r(W[i-15], 7) ^ r(W[i-15], 18) ^ (W[i-15] >>> 3), s1 = r(W[i-2], 17) ^ r(W[i-2], 19) ^ (W[i-2] >>> 10);
+      W[i] = (W[i-16] + s0 + W[i-7] + s1) | 0;
+    }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++){
+      const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
+      const t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    H = H.map((v, i) => (v + [a, b, c, d, e, f, g, h][i]) | 0);
+  }
+  return H.map(v => (v >>> 0).toString(16).padStart(8, "0")).join("");
+}
+
+async function hashPw(pw, salt, algo){
+  if (algo === "pbkdf2"){
+    if (!HAS_SUBTLE) throw new Error("이 브라우저에서는 이 계정으로 로그인할 수 없어요(보안 기능 없음).");
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits({name:"PBKDF2", salt:new TextEncoder().encode(salt), iterations:100000, hash:"SHA-256"}, key, 256);
+    return toHex(bits);
+  }
+  let h = salt + ":" + pw;
+  for (let i = 0; i < 2000; i++) h = sha256js(h + salt);
+  return h;
+}
+
+const emptyDB = () => ({app: "geometry_solver", version: 1, updatedAt: Date.now(), users: {}});
+function validDB(d){
+  if (!d || typeof d !== "object" || !d.users || typeof d.users !== "object") throw new Error("사용자 정보 파일 형식이 아니에요.");
+  Object.values(d.users).forEach(u => {
+    if (!u || !/^[A-Za-z0-9_]{3,20}$/.test(u.id || "") || !u.hash || !u.salt) throw new Error("사용자 정보 파일 안의 계정 정보가 올바르지 않아요.");
+    u.kv = u.kv && typeof u.kv === "object" ? u.kv : {};
+    u.history = Array.isArray(u.history) ? u.history.filter(h => h && typeof h.reply === "string").slice(0, HIST_MAX) : [];
+    u.saved = Array.isArray(u.saved) ? u.saved.filter(s => s && typeof s.reply === "string") : [];
+  });
+  return Object.assign(emptyDB(), d);
+}
+const Users = {
+  db: emptyDB(),
+  load(){
+    try { const d = JSON.parse(localStorage.getItem(DBKEY) || "null"); if (d && d.users) this.db = validDB(d); } catch(e){}
+  },
+  save(){
+    this.db.updatedAt = Date.now();
+    let ok = true;
+    try { localStorage.setItem(DBKEY, JSON.stringify(this.db)); } catch(e){ ok = false; console.warn("저장 실패", e); }
+    InfoFile.scheduleWrite();
+    return ok;
+  },
+  // 파일 내용을 합침: 같은 아이디는 파일 쪽이 우선, 이 브라우저에만 있는 계정은 추가
+  merge(fileDB){
+    const d = validDB(fileDB);
+    Object.values(this.db.users).forEach(u => { if (!d.users[u.id]) d.users[u.id] = u; });
+    this.db = d;
+    try { localStorage.setItem(DBKEY, JSON.stringify(this.db)); } catch(e){}
+  },
+  sessionId(){
+    try { return sessionStorage.getItem(SESSKEY) || localStorage.getItem(SESSKEY) || null; } catch(e){ return null; }
+  },
+  current(){ const id = this.sessionId(); return (id && this.db.users[id]) || null; },
+  setSession(id, keep){
+    try {
+      sessionStorage.removeItem(SESSKEY); localStorage.removeItem(SESSKEY);
+      if (id) (keep ? localStorage : sessionStorage).setItem(SESSKEY, id);
+    } catch(e){}
+  },
+  async signup({id, name, pw, kv}){
+    if (this.db.users[id]) throw new Error("이미 사용 중인 아이디예요.");
+    const salt = randHex(16), algo = HAS_SUBTLE ? "pbkdf2" : "sha256x";
+    const hash = await hashPw(pw, salt, algo);
+    this.db.users[id] = {id, name, salt, hash, algo, createdAt: Date.now(), kv: kv || {}, history: [], saved: []};
+    this.save();
+    return this.db.users[id];
+  },
+  async login(id, pw){
+    const u = this.db.users[id];
+    if (!u) throw new Error("아이디 또는 비밀번호가 맞지 않아요.");
+    if (await hashPw(pw, u.salt, u.algo) !== u.hash) throw new Error("아이디 또는 비밀번호가 맞지 않아요.");
+    return u;
+  },
+  remove(id){ delete this.db.users[id]; this.save(); }
+};
+
+// ═════════ 사용자 정보 파일 연결 (InfoFile) ═════════
+// 크롬·엣지(PC): 파일을 한 번 열거나 만들면 그 파일에 자동 저장 (File System Access API)
+// 그 외 브라우저: 정보 파일 내려받기 / 불러오기로 수동 저장
+const INFO_NAME = "geometry_solver_users.json";
+const idb = {
+  open(){ return new Promise((ok, bad) => { const r = indexedDB.open("gsolver", 1); r.onupgradeneeded = () => r.result.createObjectStore("kv"); r.onsuccess = () => ok(r.result); r.onerror = () => bad(r.error); }); },
+  async get(k){ const db = await this.open(); return new Promise(ok => { const q = db.transaction("kv").objectStore("kv").get(k); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); },
+  async set(k, v){ const db = await this.open(); return new Promise(ok => { const t = db.transaction("kv", "readwrite"); t.objectStore("kv").put(v, k); t.oncomplete = () => ok(); t.onerror = () => ok(); }); }
+};
+const InfoFile = {
+  supported: typeof window.showOpenFilePicker === "function" && typeof window.showSaveFilePicker === "function",
+  handle: null, state: "none", error: "", timer: null, onChange: () => {},
+  set(state, error){ this.state = state; this.error = error || ""; this.onChange(); },
+  pickerOpts: {types: [{description: "사용자 정보 파일", accept: {"application/json": [".json"]}}]},
+  async readHandle(h){ return JSON.parse(await (await h.getFile()).text() || "{}"); },
+  async attach(h){
+    const txt = await (await h.getFile()).text();
+    if (txt.trim()) Users.merge(JSON.parse(txt));
+    this.handle = h;
+    try { await idb.set("infoHandle", h); } catch(e){}
+    await this.writeNow();
+    this.set("on");
+  },
+  async open(){
+    const [h] = await window.showOpenFilePicker(this.pickerOpts);
+    await this.attach(h);
+  },
+  async create(){
+    const h = await window.showSaveFilePicker({...this.pickerOpts, suggestedName: INFO_NAME});
+    this.handle = h;
+    try { await idb.set("infoHandle", h); } catch(e){}
+    await this.writeNow();
+    this.set("on");
+  },
+  async restore(){
+    if (!this.supported) return;
+    try {
+      let h = null;
+      try { h = await idb.get("infoHandle"); } catch(e){ return; }
+      if (!h) return;
+      this.handle = h;
+      const p = await h.queryPermission({mode: "readwrite"});
+      if (p === "granted"){ await this.attach(h); }
+      else this.set("needPerm");
+    } catch(e){ this.set("err", "정보 파일을 다시 열지 못했어요: " + e.message); }
+  },
+  async reconnect(){
+    if (!this.handle) return this.open();
+    const p = await this.handle.requestPermission({mode: "readwrite"});
+    if (p === "granted") await this.attach(this.handle);
+    else this.set("needPerm");
+  },
+  scheduleWrite(){
+    if (this.state !== "on" || !this.handle) return;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.writeNow(), 400);
+  },
+  async writeNow(){
+    if (!this.handle) return;
+    try {
+      const w = await this.handle.createWritable();
+      await w.write(JSON.stringify(Users.db, null, 2));
+      await w.close();
+      this.lastSaved = Date.now();
+      if (this.state === "on") this.onChange();
+    } catch(e){ this.set("err", "정보 파일에 저장하지 못했어요: " + e.message); }
+  },
+  download(){
+    const blob = new Blob([JSON.stringify(Users.db, null, 2)], {type: "application/json"});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = INFO_NAME;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  },
+  async importFile(file){
+    Users.merge(JSON.parse(await file.text()));
+    InfoFile.scheduleWrite();
+  }
+};
+Users.load();
+
+// 로그인했으면 그 사용자 칸에, 아니면 이 브라우저 공용 칸에 저장
+const store = {
+  get(k){
+    const u = Users.current();
+    if (u) return u.kv[k] ?? "";
+    try { return localStorage.getItem("gsolver_" + k) || ""; } catch(e){ return ""; }
+  },
+  set(k, v){
+    const u = Users.current();
+    if (u){ u.kv[k] = v; Users.save(); return; }
+    try { localStorage.setItem("gsolver_" + k, v); } catch(e){}
+  },
+  guest(k){ try { return localStorage.getItem("gsolver_" + k) || ""; } catch(e){ return ""; } }
+};
+
+// ───────── 프롬프트 ─────────
+function buildPrompt(problem, solution, hasImg){
+  const sol = solution.trim();
+  const intro = sol
+    ? `너는 중·고등학교 기하 선생님이다. 아래에 문제와 풀이가 주어진다. 문제를 새로 풀지 말고, 주어진 풀이의 흐름과 방법을 그대로 따라가며 그 풀이를 GeoGebra 작도 명령어로 단계별로 그릴 수 있도록 JSON 하나로만 답하라.`
+    : `너는 중·고등학교 기하 문제 풀이 선생님이다. 아래 문제를 정확히 풀고, 풀이 과정을 GeoGebra 작도 명령어로 단계별로 그릴 수 있도록 JSON 하나로만 답하라.`;
+  const solBlock = sol ? `
+[주어진 풀이]
+${sol}
+
+[풀이를 따를 때 지킬 것]
+- 풀이에 나온 보조선·보조점·정리·식의 순서를 그대로 따른다. 풀이에 없는 다른 방법으로 바꾸지 않는다.
+- 풀이가 건너뛴 중간 과정은 짧게 보충해도 된다(풀이 방법은 바꾸지 않는다).
+- 풀이의 문단·식 흐름을 아래 [단계 크기] 규칙에 맞게 나누거나 합쳐 steps를 만든다.
+- 풀이에 계산 실수나 빠진 논리가 있으면 desc에서 고치지 말고 그대로 따라가되, "note"에 한두 줄로 지적한다. 문제가 없으면 note는 빈 문자열.
+` : "";
+  return `${intro}
+
+[문제]
+${problem.trim() || "(첨부한 그림의 문제)"}
+${solBlock}${hasImg ? "\n※ 그림(사진)을 첨부했다. 그림에 표시된 조건(길이, 각, 평행·수직 표시, 점의 위치 관계)과 점 이름도 모두 반영하라.\n" : ""}
+[출력 형식] JSON 하나만 출력한다. 앞뒤에 다른 말을 쓰지 않는다.
+{
+  "answer": "최종 답 한 줄 (증명 문제면 증명한 결론)",${sol ? '\n  "note": "주어진 풀이의 오류·빈틈 지적 (없으면 빈 문자열)",' : ""}
+  "steps": [
+    {
+      "title": "단계 제목 (짧게)",
+      "desc": "이 단계 설명: 무엇을 그리고, 왜 그리며, 어떤 성질·공식으로 무엇을 알게 되는지. 계산식도 여기 쓴다. 학습용 빈칸 예: 꼭짓점 A에서 [[작도:sAH|변 BC에 내린 수선 AH]]를 그으면 [[정리:피타고라스 정리|피타고라스]]에 의해 …",
+      "cmds": ["A=(0,0)", "B=(6,0)", "sAB=Segment(A,B)"],
+      "hide": ["화면에 보이지 않을 계산용 보조 객체 이름"],
+      "values": ["길이·각도 측정값을 그림 라벨로 보여줄 객체 이름"],
+      "captions": {"sAB": "6"},
+      "important": false
+    }
+  ],
+  "check": [
+    {"expr": "Distance(A,H)", "expect": 4.8, "text": "24/5"}
+  ]
+}
+
+[작도 규칙]
+1. 첫 단계는 "주어진 도형"이다. 문제의 조건을 정확히 만족하도록 그린다.
+2. 처음 점 몇 개만 좌표로 찍고, 조건으로 결정되는 점은 좌표를 손으로 계산하지 말고 명령어로 만든다.
+   예) 정삼각형 꼭짓점 C=Rotate(B,60°,A) / 중점 M=Midpoint(A,B) / 수선의 발 H=ClosestPoint(Line(B,C),A)
+       길이 5인 점 D=Intersect(Circle(A,5),Ray(A,B)) / 교점 P=Intersect(l1,l2)
+3. 문제에 없는 특수한 모양이 되지 않게 좌표를 고른다(일반 삼각형인데 이등변·직각처럼 보이지 않게). 좌표는 -10~10 범위, 그림이 너무 작거나 크지 않게.
+4. 명령어 하나는 반드시 "이름=명령(...)" 형태. 이름은 영문자로 시작하는 영문·숫자만(한글·공백·특수문자 금지). 점은 문제의 이름 그대로(A, B, P...). 같은 이름을 두 번 정의하지 않는다.
+5. 다각형은 Polygon 대신 Segment로 변을 하나씩 그린다(변 이름: sAB, sBC...).
+6. important: 풀이의 핵심 단계에만 true로 표시한다. 핵심 = 이 단계를 모르면 문제를 못 푸는 결정적 아이디어(결정적인 보조선, 핵심 정리·성질을 적용하는 순간, 답이 결정되는 식). 전체 단계의 약 1/4~1/3만 true, 나머지는 false.
+7. 각 단계의 cmds에는 그 단계에서 새로 나오는 것만 넣는다.
+   [단계 크기] 한 단계 = 한 가지 생각: "무엇을 보거나 그리고 → 그래서 알게 된 사실 하나".
+   - 식은 한 단계에 1~3줄까지. 더 길어지면 단계를 나눈다.
+   - 같은 정리를 여러 곳에 적용하면(예: 메넬라오스를 세 번) 적용마다 단계를 나누고, 그 단계에서 쓰는 선분·삼각형만 cmds에 그린다.
+   - 반대로 점 하나 찍기, 이름 붙이기, 교점 정의만 하는 것처럼 결론이 없는 단계는 따로 만들지 말고 그것을 처음 쓰는 단계에 합친다.
+   - 보통 5~12단계. 보조선을 긋는 단계는 왜 그 선을 긋는지 설명한다.
+8. 주어진 길이·각은 captions로 그림에 표시한다(예: {"sAB":"6"}, {"angA":"90°"}). 구하는 값은 "x"나 "?"로 표시해도 된다.
+9. 측정값을 보여주고 싶으면 values에 이름을 넣는다. desc 안에 {{이름}}을 쓰면 실제 측정값으로 바뀐다(예: "AH = {{dAH}}", 이때 dAH=Distance(A,H)).
+10. desc의 수식은 √, ², ³, °, π, ∠, △, □, ⊥, ∥, ≡, ∽, ×, ÷ 같은 유니코드로 쓴다. LaTeX(\\frac, \\sqrt, $...$)는 절대 쓰지 않는다. 줄바꿈은 \\n.
+11. check에는 최종 답을 그림에서 측정하는 GeoGebra 식과 네가 계산한 값(소수, 각도는 도 단위 숫자)을 넣는다. 증명 문제는 성립해야 하는 관계를 넣는다(예: {"expr":"Distance(A,M)-Distance(M,B)","expect":0}). 프로그램이 실제 측정값과 비교해서 검산한다.
+12. desc에는 수학 풀이만 쓴다. GeoGebra, 측정, 검산, 좌표를 어떻게 골랐는지, 명령어, 그림 그리는 방법 이야기는 절대 쓰지 않는다(예: "GeoGebra에서 측정한 값이 계산과 일치한다" 같은 문장 금지). 검산은 check에만 넣는다.
+13. desc에서 도형을 가리킬 때는 그림에 실제로 있는 점 이름으로 쓴다: 선분은 두 점 이름을 붙여서(PA), 각은 ∠ABC, 삼각형은 △ABC, 사각형은 □ABCD. 그림에 없는 일반 문자(U, V, W 등)로 설명하지 않는다. 식은 한 줄에 하나씩 쓴다(\n으로 구분). 프로그램이 이 표기를 찾아 그림과 연결한다.
+14. 교점을 포함한 모든 점이 원래 도형 크기의 약 3배 범위 안에 들어오게 배치한다. 교점이 너무 멀리 생기면 처음 점들의 위치를 조정한다.
+15. 원 위의 점은 극좌표로 정확히 원 위에 놓는다(중심 원점, 반지름 5: A=(5; 110°)). 증명 문제는 특수한 경우가 아닌 일반적인 위치로 그린다.
+16. [학습용 빈칸] 학생이 직접 채우는 빈칸을 desc 안에 표시한다. 프로그램이 학습 모드에서 이 자리를 빈칸으로 바꾼다.
+   - 정리·성질 이름 빈칸: [[정리:정답|다른 표현1,다른 표현2]]
+     예) [[정리:피타고라스 정리|피타고라스]], [[정리:원주각의 성질|원주각,원주각 정리]], [[정리:삼각형의 닮음(AA)|AA닮음,닮음]]
+   - 보조선·도형 작도 빈칸: [[작도:객체이름|무엇을 그리는지 설명]]
+     예) [[작도:sAH|점 A에서 변 BC에 내린 수선 AH]], [[작도:c1|세 점 A, B, C를 지나는 원]]
+     객체이름은 바로 그 단계 cmds에서 "이름=명령"으로 만든 선분·직선·반직선·원·다각형·각·점 하나다. 학생이 GeoGebra에서 그 도형을 직접 그리면 프로그램이 정답 도형과 위치를 비교해 채점한다.
+     이 빈칸에 한해 보조 삼각형 같은 도형은 Polygon으로 만들어도 된다.
+   - 빈칸은 풀이의 핵심(결정적인 보조선·도형, 핵심 정리·성질)에만 만든다. 전체 3~8개, 한 단계에 최대 2개. 첫 단계(주어진 도형)에는 만들지 않는다.
+   - 빈칸은 문장 속 단어 자리에 넣어, 빈칸을 빼고 읽어도 문장이 자연스럽게 한다. 같은 단계의 title과 빈칸 앞 문장에서 답을 미리 말하지 않는다.
+
+[사용할 수 있는 명령어] (영문 이름 그대로)
+Segment(A,B), Line(A,B), Ray(A,B), Vector(A,B), Polygon(A,B,C),
+Circle(O,r), Circle(O,A)(중심 O, A를 지남), Circle(A,B,C)(세 점을 지남), Semicircle(A,B),
+CircularArc(O,A,B)(중심 O, A에서 B까지 반시계), CircumcircularArc(A,B,C),
+Midpoint(A,B), PerpendicularLine(P,l), PerpendicularBisector(A,B), AngleBisector(A,B,C)(B가 꼭짓점),
+Intersect(a,b), Intersect(a,b,n)(n번째 교점), ClosestPoint(l,P)(수선의 발), Tangent(P,c),
+Rotate(X,각°,O), Reflect(X,l), Reflect(X,O), Translate(X,Vector(A,B)), Dilate(X,k,O), Point(경로),
+Angle(A,B,C)(B가 꼭짓점, 각 표시), Distance(A,B), Area(A,B,C), Center(c), Radius(c)
+※ 원과 직선/원의 교점은 두 개일 수 있다. Intersect(a,b,1)과 (a,b,2) 중 맞는 것을 고르거나, 조건으로 하나만 나오게 만든다(예: Ray 사용).
+※ SetColor 같은 스크립트 명령, Text, Slider는 쓰지 않는다.`;
+}
+
+// ───────── 예시 ─────────
+const SAMPLE = {
+  answer: "세 각의 이등분선은 한 점 I(내심)에서 만나고, I에서 세 변까지의 거리는 같다.",
+  steps: [
+    {title:"주어진 도형: 삼각형 ABC", desc:"세 꼭짓점 A, B, C를 찍고 세 변을 긋는다.\n꼭짓점은 끌어서 움직일 수 있다.",
+     cmds:["A=(0,0)","B=(8,0)","C=(2.5,6)","sAB=Segment(A,B)","sBC=Segment(B,C)","sCA=Segment(C,A)"]},
+    {title:"∠A의 이등분선", desc:"∠A를 똑같이 둘로 나누는 [[작도:bA|∠A의 이등분선]]을 긋는다.\n이 직선 위의 점은 변 AB와 변 AC까지의 거리가 같다.",
+     cmds:["bA=AngleBisector(B,A,C)","DA=Intersect(bA,sBC)","angA1=Angle(B,A,DA)","angA2=Angle(DA,A,C)"], hide:["DA"]},
+    {title:"∠B의 이등분선", desc:"같은 방법으로 ∠B를 이등분한다.\n이 직선 위의 점은 변 BA와 변 BC까지의 거리가 같다.",
+     cmds:["bB=AngleBisector(A,B,C)","DB=Intersect(bB,sCA)","angB1=Angle(C,B,DB)","angB2=Angle(DB,B,A)"], hide:["DB"]},
+    {important:true, title:"두 이등분선의 교점 I", desc:"두 이등분선이 만나는 점을 I라 하자.\n[[정리:각의 이등분선의 성질|각의 이등분선,각이등분선 성질]]에 의해 I는 AB·AC까지 거리가 같고, BA·BC까지 거리도 같다.\n→ I는 세 변 모두에서 같은 거리에 있다.",
+     cmds:["I=Intersect(bA,bB)"]},
+    {title:"∠C의 이등분선도 I를 지난다", desc:"I는 CA와 CB에서도 같은 거리이므로 ∠C의 이등분선도 I를 지난다.\n세 각의 이등분선이 만나는 이 점이 [[정리:내심|삼각형의 내심]]이다.",
+     cmds:["bC=AngleBisector(A,C,B)","DC=Intersect(bC,sAB)","angC1=Angle(A,C,DC)","angC2=Angle(DC,C,B)"], hide:["DC"]},
+    {important:true, title:"I에서 세 변에 수선", desc:"I에서 변 BC에 [[작도:rP|수선 IP]]를 내리고, 같은 방법으로 CA, AB에도 수선을 내려 발을 Q, R이라 하자.\nIP = {{rP}}, IQ = {{rQ}}, IR = {{rR}} 로 모두 같다. 이 길이가 내접원의 반지름 r이다.",
+     cmds:["P=ClosestPoint(sBC,I)","Q=ClosestPoint(sCA,I)","R=ClosestPoint(sAB,I)","rP=Segment(I,P)","rQ=Segment(I,Q)","rR=Segment(I,R)"],
+     values:["rP","rQ","rR"]},
+    {title:"내접원 완성", desc:"I를 중심으로 하고 반지름이 IP인 [[작도:inc|원]]을 그리면 세 변에 P, Q, R에서 접한다.\n이것이 삼각형 ABC의 내접원이다.",
+     cmds:["inc=Circle(I,P)"]}
+  ],
+  check: [
+    {expr:"Distance(I,P)-Distance(I,Q)", expect:0, text:"IP = IQ"},
+    {expr:"Distance(I,Q)-Distance(I,R)", expect:0, text:"IQ = IR"}
+  ]
+};
+
+// ───────── 상태 ─────────
+const PALETTE = [[40,44,52],[47,111,237],[230,104,34],[22,163,110],[154,72,214],[214,51,92],[17,148,176],[180,130,20],[90,110,20],[200,70,160]];
+let api = null, ready = false, data = null, objs = [], cur = 0, lastErrors = [], lastCheckFails = [], pendingDraw = false;
+
+const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+const soften = c => c.map(v => Math.round(v + (255 - v) * 0.55));
+const colorOf = s => PALETTE[s % PALETTE.length];
+const isPoly = t => /triangle|quadrilateral|pentagon|hexagon|polygon/i.test(t);
+const isLineLike = t => /line|segment|ray|vector|circle|conic|arc|sector|ellipse|parabola|hyperbola|locus|curve/i.test(t);
+
+// ───────── 탭 ─────────
+function tab(id){
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === id));
+  document.querySelectorAll(".pane").forEach(p => p.classList.toggle("on", p.id === id));
+}
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => tab(b.dataset.tab));
+
+// ───────── 복사 ─────────
+async function copyText(text, msgEl){
+  try { await navigator.clipboard.writeText(text); msgEl.textContent = "복사했어요."; msgEl.className = "msg ok"; }
+  catch(e){
+    const ta = document.createElement("textarea"); ta.value = text; document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch(_){}
+    ta.remove();
+    msgEl.textContent = ok ? "복사했어요." : "자동 복사가 안 돼요. 칸을 길게 눌러 전체 선택 후 복사하세요.";
+    msgEl.className = ok ? "msg ok" : "msg bad";
+  }
+}
+
+// ───────── 답변 파싱 ─────────
+function parseReply(txt){
+  let s = txt.replace(/```(?:json)?/gi, "").trim();
+  const a = s.indexOf("{"), b = s.lastIndexOf("}");
+  if (a < 0 || b <= a) throw new Error("답변에서 JSON({ … })을 찾지 못했어요.");
+  s = s.slice(a, b + 1);
+  const tries = [
+    x => x,
+    x => x.replace(/,\s*([}\]])/g, "$1"),
+    x => x.replace(/,\s*([}\]])/g, "$1").replace(/\\(?!["\\/bfnrtu])/g, "\\\\"),
+    x => x.replace(/,\s*([}\]])/g, "$1").replace(/\\(?!["\\/bfnrtu])/g, "\\\\").replace(/[“”]/g, '"')
+  ];
+  let last;
+  for (const f of tries){ try { return normalize(JSON.parse(f(s))); } catch(e){ last = e; } }
+  throw new Error("JSON 형식 오류: " + last.message);
+}
+function normalize(d){
+  if (Array.isArray(d)) d = {steps: d};
+  if (!d || !Array.isArray(d.steps) || !d.steps.length) throw new Error("steps(단계 목록)가 비어 있어요.");
+  d.steps = d.steps.map((s, i) => ({
+    title: String(s.title || `${i+1}단계`), desc: String(s.desc || ""),
+    cmds: (Array.isArray(s.cmds) ? s.cmds : []).map(String),
+    hide: Array.isArray(s.hide) ? s.hide.map(String) : [],
+    values: Array.isArray(s.values) ? s.values.map(String) : [],
+    captions: (s.captions && typeof s.captions === "object") ? s.captions : {},
+    important: s.important === true || s.important === "true"
+  }));
+  d.steps.forEach((st, i) => {
+    st.blanks = splitDesc(st.desc, i).filter(p => p.blank).map(p => p.blank);
+    st.blanks.forEach(b => { if (b.kind === "th") b.valid = true; });
+  });
+  d.learn = {}; d.ui = {typed: {}, wrong: {}}; d.ansShown = false;
+  d.check = Array.isArray(d.check) ? d.check : [];
+  d.answer = d.answer ? String(d.answer) : "";
+  d.note = d.note ? String(d.note).trim() : "";
+  return d;
+}
+
+// ───────── 학습용 빈칸 [[정리:답|별칭]] · [[작도:객체|설명]] ─────────
+const BLANK_RE = /\[\[\s*(정리|성질|작도|그림|도형)\s*:\s*([^|\]]+?)\s*(?:\|\s*([^\]]*?))?\s*\]\]/g;
+// desc → [{text} | {blank}] 조각
+function splitDesc(desc, si){
+  const out = []; let last = 0, j = 0, m;
+  BLANK_RE.lastIndex = 0;
+  while ((m = BLANK_RE.exec(desc))){
+    if (m.index > last) out.push({text: desc.slice(last, m.index)});
+    const th = m[1] === "정리" || m[1] === "성질";
+    const extra = (m[3] || "").trim();
+    out.push({blank: th
+      ? {kind:"th", key:`${si}:${j}`, step:si, answer:m[2].trim(), accept:extra ? extra.split(/[,，、]/).map(x => x.trim()).filter(Boolean) : []}
+      : {kind:"dr", key:`${si}:${j}`, step:si, target:m[2].trim(), label:extra || m[2].trim()}});
+    j++; last = m.index + m[0].length;
+  }
+  if (last < desc.length) out.push({text: desc.slice(last)});
+  return out;
+}
+const blankText = b => b.kind === "th" ? b.answer : b.label;
+// 빈칸을 정답 글자로 채운 설명 (풀이 이해 모드·PDF용)
+const plainDesc = (desc, si) => splitDesc(desc, si).map(p => p.text != null ? p.text : blankText(p.blank)).join("");
+// 정리 이름 채점: 띄어쓰기·'의'·끝의 정리/성질 등은 무시
+const normTh = t => String(t).toLowerCase().replace(/[\s·.,()\[\]'’"“”\-–~]/g, "").replace(/의/g, "").replace(/(정리|성질|공식|법칙|관계)+$/, "");
+function checkTheorem(b, typed){
+  const t = normTh(typed); if (!t) return false;
+  return [b.answer, ...b.accept].map(normTh).filter(Boolean).some(a =>
+    a === t || (t.length >= Math.max(2, Math.ceil(a.length * 0.6)) && (a.includes(t) || t.includes(a))));
+}
+
+// ───────── 작도 ─────────
+const ANGLE_RE = /^\s*([A-Za-z]\w*)\s*=\s*Angle\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*,\s*([^,()]+?)\s*\)\s*$/;
+
+function evalCmd(cmd){
+  let res = null;
+  try { res = api.evalCommandGetLabels(cmd); } catch(e){ res = null; }
+  if (!res) return null;
+  const labels = res.split(",").filter(Boolean);
+  // 3점 각이 180°를 넘으면(방향 반대) 점 순서를 바꿔 내각으로
+  const m = cmd.match(ANGLE_RE);
+  if (m && labels.length === 1 && api.getObjectType(labels[0]) === "angle" && api.getValue(labels[0]) > Math.PI + 1e-6){
+    api.deleteObject(labels[0]);
+    const r2 = api.evalCommandGetLabels(`${m[1]}=Angle(${m[4]},${m[3]},${m[2]})`);
+    return r2 ? r2.split(",").filter(Boolean) : null;
+  }
+  return labels;
+}
+
+function build(){
+  lastErrors = []; objs = [];
+  if (drawing){ clearTimeout(drawing.timer); drawing = null; $("drawBar").hidden = true; }
+  api.setRepaintingActive(false);
+  api.newConstruction();
+  api.setAxesVisible(false, false);
+  api.setGridVisible(false);
+  api.setRounding("2");
+  listenAdds();
+  data.steps.forEach((st, si) => {
+    st.cmds.forEach(cmd => {
+      const labels = evalCmd(cmd);
+      if (!labels){ lastErrors.push(`${si+1}단계 명령 실패: ${cmd}`); return; }
+      labels.forEach(l => objs.push({
+        l, step: si, type: api.getObjectType(l),
+        hidden: st.hide.includes(l), value: st.values.includes(l),
+        caption: st.captions[l] != null ? String(st.captions[l]) : null
+      }));
+    });
+  });
+  // 검산
+  data.checkRes = data.check.map((c, i) => {
+    const name = "chk" + i + "x";
+    const labels = evalCmd(`${name}=${c.expr}`);
+    if (!labels){ lastErrors.push(`검산식 실패: ${c.expr}`); return {c, ok:false, v:null}; }
+    const l = labels[0];
+    let v = api.getValue(l);
+    if (api.getObjectType(l) === "angle") v = v * 180 / Math.PI;
+    api.setVisible(l, false);
+    const e = Number(c.expect);
+    const ok = isFinite(e) && Math.abs(v - e) <= Math.max(0.02, Math.abs(e) * 0.01);
+    return {c, ok, v};
+  });
+  markBlankTargets();
+  buildRefs();
+  api.setRepaintingActive(true);
+  fitView();
+}
+
+function style(o, current){
+  const base = colorOf(o.step), past = S.cmode === "current" ? PALETTE[0] : soften(base);
+  const c = current || o.step === 0 ? base : past;
+  const t = o.type, l = o.l;
+  api.setColor(l, c[0], c[1], c[2]);
+  if (t === "point"){
+    const pc = current && o.step > 0 ? base : PALETTE[0];
+    api.setColor(l, pc[0], pc[1], pc[2]);
+    api.setPointSize(l, current ? 6 : 4);
+    api.setLabelVisible(l, S.pointLabels);
+    if (o.caption){ api.setCaption(l, o.caption); api.setLabelStyle(l, 3); }
+  } else if (t === "angle"){
+    api.setFilling(l, current ? 0.35 : (S.cmode === "current" ? 0.1 : 0.18));
+    api.setLabelVisible(l, S.valueLabels);
+    if (o.caption){ api.setCaption(l, o.caption); api.setLabelStyle(l, 3); } else api.setLabelStyle(l, 2);
+  } else if (isPoly(t)){
+    api.setFilling(l, current ? 0.12 : 0.05);
+    api.setLineThickness(l, current ? 6 : 3);
+    api.setLabelVisible(l, false);
+  } else {
+    if (isLineLike(t)) api.setLineThickness(l, current ? 7 : (o.step === 0 ? 5 : 3));
+    if (o.caption){ api.setCaption(l, o.caption); api.setLabelStyle(l, 3); api.setLabelVisible(l, S.valueLabels); }
+    else if (o.value){ api.setLabelStyle(l, 2); api.setLabelVisible(l, S.valueLabels); }
+    else api.setLabelVisible(l, false);
+  }
+}
+
+function fmt(name){
+  try {
+    if (!api.exists(name)) return null;
+    const t = api.getObjectType(name);
+    let v = api.getValue(name);
+    if (t === "angle") return (+(v * 180 / Math.PI).toFixed(1)) + "°";
+    return String(+v.toFixed(2));
+  } catch(e){ return null; }
+}
+const fill = s => s.replace(/\{\{\s*([A-Za-z]\w*)\s*\}\}/g, (m, n) => fmt(n) ?? m);
+
+
+// ───────── 설명 속 도형 표기 ↔ 그림 연결 ─────────
+const SUBS = {"₀":"0","₁":"1","₂":"2","₃":"3","₄":"4","₅":"5","₆":"6","₇":"7","₈":"8","₉":"9","′":"'"};
+let pointNames = [], refObjs = {}, stepRefs = [], focusKey = null;
+
+const normText = t => [...t].map(ch => SUBS[ch] ?? ch).join("");
+
+// 텍스트를 [{text} | {text, ref:{type, names, key}}] 조각으로 나눈다
+function tokenize(text){
+  const norm = normText(text);
+  if (norm.length !== text.length) return [{text}];
+  const names = pointNames, out = [];
+  let i = 0, buf = "";
+  const isWordCh = c => /[A-Za-z0-9_']/.test(c || "");
+  while (i < norm.length){
+    const ch = norm[i];
+    if (/[A-Z]/.test(ch) && !isWordCh(norm[i-1])){
+      const run = []; let j = i;
+      while (j < norm.length){
+        const n = names.find(n => norm.startsWith(n, j));
+        if (!n) break;
+        run.push(n); j += n.length;
+      }
+      if (run.length && !isWordCh(norm[j])){
+        const pre = buf.slice(-1);
+        let ref = null;
+        if (pre === "∠" && run.length === 3) ref = {type:"angle", names:run, key:"A:" + run[1] + ":" + [run[0], run[2]].sort().join(",")};
+        else if ((pre === "△" || pre === "□") && run.length >= 3) ref = {type:"poly", names:run, key:"P:" + [...run].sort().join(",")};
+        else if (run.length === 2) ref = {type:"seg", names:run, key:"S:" + [...run].sort().join(",")};
+        else if (run.length >= 3) ref = {type:"poly", names:run, key:"P:" + [...run].sort().join(",")};
+        else ref = {type:"pt", names:run, key:"T:" + run[0]};
+        if (buf) out.push({text: buf});
+        let start = i;
+        if (ref.type === "angle" || (ref.type === "poly" && (pre === "△" || pre === "□"))){ out[out.length-1].text = out[out.length-1].text.slice(0, -1); start = i - 1; }
+        out.push({text: text.slice(start, j), ref});
+        buf = ""; i = j; continue;
+      }
+    }
+    buf += text[i]; i++;
+  }
+  if (buf) out.push({text: buf});
+  return out.filter(p => p.text !== "");
+}
+
+let refN = 0, refDefs = {};
+function buildRefs(){
+  refObjs = {}; refDefs = {}; focusKey = null; pinned = null; refN = 0;
+  pointNames = objs.filter(o => o.type === "point").map(o => o.l).sort((a, b) => b.length - a.length);
+}
+// 설명 속 표기를 처음 강조할 때 강조용 숨은 도형을 만든다
+function ensureRef(key){
+  if (refObjs[key] || !refDefs[key]) return refObjs[key];
+  const r = refDefs[key], n = refN++;
+  let labels = [];
+  if (r.type === "seg") labels = evalCmd(`zzS${n}=Segment(${r.names[0]},${r.names[1]})`) || [];
+  else if (r.type === "angle") labels = evalCmd(`zzA${n}=Angle(${r.names[0]},${r.names[1]},${r.names[2]})`) || [];
+  else if (r.type === "poly") labels = evalCmd(`zzP${n}=Polygon(${r.names.join(",")})`) || [];
+  else labels = [r.names[0]];
+  refObjs[key] = {type: r.type, labels};
+  if (r.type !== "pt") labels.forEach(l => { api.setVisible(l, false); api.setLabelVisible(l, false); });
+  return refObjs[key];
+}
+
+const HL = [220, 38, 38];   // 강조 빨간색
+
+function paintRef(key){
+  const r = ensureRef(key); if (!r) return;
+  r.labels.forEach(l => {
+    if (!api.exists(l)) return;
+    const o = objs.find(o => o.l === l);
+    if (o && learnHidden(o)) return;   // 학습 모드에서 아직 숨긴 정답은 강조하지 않음
+    const t = api.getObjectType(l);
+    api.setVisible(l, true);
+    api.setColor(l, HL[0], HL[1], HL[2]);
+    try { api.setLayer(l, 5); } catch(e){}
+    if (t === "point"){ api.setPointSize(l, 8); api.setLabelVisible(l, true); }
+    else if (t === "angle"){ api.setFilling(l, 0.5); api.setLabelVisible(l, false); }
+    else if (isPoly(t)){ api.setFilling(l, 0.25); api.setLineThickness(l, 9); }
+    else api.setLineThickness(l, 11);
+  });
+}
+function hideRef(key){
+  const r = refObjs[key]; if (!r) return;
+  if (r.type === "pt"){ const o = objs.find(o => o.l === r.labels[0]); if (o && api.getVisible(o.l)) style(o, o.step === cur); return; }
+  r.labels.forEach(l => api.exists(l) && api.setVisible(l, false));
+}
+
+function applyRefs(){
+  Object.keys(refObjs).forEach(hideRef);
+  if (focusKey) paintRef(focusKey);
+}
+
+function setFocus(key){
+  focusKey = key;
+  document.querySelectorAll("#desc [data-key]").forEach(el => el.classList.toggle("focus", el.dataset.key === key));
+  if (ready) applyRefs();
+}
+
+// 일반 글자 → 도형 표기(선분·각·삼각형)는 그림과 연결되는 span으로
+function appendText(box, txt){
+  if (!ready){ box.append(txt); return; }
+  tokenize(txt).forEach(p => {
+    if (!p.ref){ box.append(p.text); return; }
+    refDefs[p.ref.key] = p.ref;
+    const sp = document.createElement("span");
+    sp.textContent = p.text;
+    sp.dataset.key = p.ref.key;
+    sp.className = "ref" + (p.ref.key === focusKey ? " focus" : "");
+    sp.addEventListener("click", () => { pinned = pinned === p.ref.key ? null : p.ref.key; setFocus(pinned); });
+    sp.addEventListener("pointerenter", e => { if (e.pointerType === "mouse" && !pinned) setFocus(p.ref.key); });
+    sp.addEventListener("pointerleave", e => { if (e.pointerType === "mouse" && !pinned) setFocus(null); });
+    box.append(sp);
+  });
+}
+
+function renderDesc(k){
+  const box = $("desc"); box.textContent = "";
+  const st = data.steps[k];
+  if (!isLearn()){ appendText(box, fill(plainDesc(st.desc, k))); return; }
+  const bmap = {}; st.blanks.forEach(b => bmap[b.key] = b);
+  let buf = "";
+  splitDesc(st.desc, k).forEach(p => {
+    const b = p.blank && bmap[p.blank.key];
+    if (!b || !b.valid){ buf += p.text != null ? p.text : blankText(p.blank); return; }
+    if (buf){ appendText(box, fill(buf)); buf = ""; }
+    box.append(renderBlank(b));
+  });
+  if (buf) appendText(box, fill(buf));
+}
+let pinned = null;
+
+// ═════════ 학습 모드 ═════════
+const isLearn = () => S.mode === "learn";
+const validBlanks = i => data.steps[i].blanks.filter(b => b.valid);
+const openBlanks = i => validBlanks(i).filter(b => !data.learn[b.key]);
+const allBlanks = () => data.steps.flatMap((s, i) => validBlanks(i));
+const blankByKey = k => { const s = data.steps[+k.split(":")[0]]; return s && s.blanks.find(b => b.key === k); };
+let pdfFull = false;   // PDF 만들 때는 정답 도형도 모두 보이게
+function learnHidden(o){
+  if (!isLearn() || pdfFull || !o.learnKey) return false;
+  const b = blankByKey(o.learnKey);
+  return !!b && b.step === cur && !data.learn[b.key];
+}
+function kindOf(t){
+  t = String(t || "").toLowerCase();
+  if (t === "point") return "pt";
+  if (t === "angle") return "ang";
+  if (isPoly(t)) return "poly";
+  if (/circle|conic|ellipse/.test(t)) return "circ";
+  if (/segment|line|ray|vector/.test(t)) return "lin";
+  return "other";
+}
+const DRAW_LABEL = {lin:"보조선 그리기", circ:"원 그리기", poly:"도형 그리기", ang:"각 표시하기", pt:"점 찍기"};
+const drawLabel = b => DRAW_LABEL[b.gk] || "그리기";
+function cmdStr(l){
+  try { return api.getCommandString(l, false) || ""; } catch(e){}
+  try { return api.getCommandString(l) || ""; } catch(e){ return ""; }
+}
+// 작도 빈칸의 정답 도형과, 그 도형에 기대어 같은 단계에서 만들어지는 것(교점·각 표시 등)을 찾아 둔다
+function markBlankTargets(){
+  data.steps.forEach((st, si) => st.blanks.forEach(b => {
+    if (b.kind === "th"){ b.valid = true; return; }
+    const i0 = objs.findIndex(o => o.l === b.target), o = objs[i0];
+    b.valid = !!o && o.step <= si && !o.hidden && kindOf(o.type) !== "other";
+    if (!b.valid) return;
+    b.gk = kindOf(o.type);
+    o.learnKey = b.key;
+    const names = [o.l];
+    objs.slice(i0 + 1).filter(x => x.step === o.step && !x.learnKey).forEach(x => {
+      const cs = cmdStr(x.l);
+      if (names.some(n => new RegExp(`(^|[^A-Za-z0-9_])${n}([^A-Za-z0-9_]|$)`).test(cs))){ x.learnKey = b.key; names.push(x.l); }
+    });
+  }));
+}
+const stepTitle = (i, short) => {
+  const n = isLearn() ? openBlanks(i).length : 0;
+  return n ? (short ? `빈칸 ${n}개` : `빈칸 ${n}개를 채워 보세요`) : data.steps[i].title;
+};
+function renderBlank(b){
+  const state = data.learn[b.key];
+  if (state){
+    const sp = el("span", "filled " + state, blankText(b));
+    sp.title = state === "ok" ? "맞혔어요" : "정답 확인으로 본 빈칸";
+    if (state !== "ok") return sp;
+    const w = el("span"); w.append(sp, el("span", "ox o", "O")); return w;
+  }
+  if (b.kind === "dr"){
+    const on = drawing && drawing.b.key === b.key;
+    const btn = el("button", "drawBlank" + (on ? " active" : ""), on ? "( 그리는 중… 누르면 취소 )" : `( ✏️ ${drawLabel(b)} )`);
+    btn.onclick = () => on ? endDraw() : startDraw(b);
+    return btn;
+  }
+  const ui = data.ui, wrap = el("span", "blank");
+  const inp = el("input"); inp.placeholder = "정리·성질 이름"; inp.dataset.blank = b.key;
+  inp.setAttribute("aria-label", "정리·성질 이름 빈칸"); inp.autocomplete = "off";
+  inp.value = ui.typed[b.key] || "";
+  const ok = el("button", "small bOk", "채점하기");
+  const show = el("button", "small bShow", "정답 확인");
+  const ox = el("span", "ox x", ui.wrong[b.key] ? "X" : ""); ox.setAttribute("aria-live", "polite");
+  if (ui.wrong[b.key]) inp.classList.add("wrong");
+  inp.oninput = () => { ui.typed[b.key] = inp.value; ui.wrong[b.key] = false; inp.classList.remove("wrong"); ox.textContent = ""; };
+  const submit = () => {
+    if (!inp.value.trim()){ inp.focus(); return; }
+    if (checkTheorem(b, inp.value)){ setLearn(b, "ok"); return; }
+    ui.wrong[b.key] = true; ox.textContent = "X";
+    inp.classList.remove("wrong"); void inp.offsetWidth; inp.classList.add("wrong");
+    inp.select();
+  };
+  inp.onkeydown = e => { if (e.key === "Enter"){ e.preventDefault(); submit(); } };
+  ok.onclick = submit;
+  show.onclick = () => setLearn(b, "shown");
+  wrap.append(inp, ok, ox, show);
+  return wrap;
+}
+function setLearn(b, state){
+  data.learn[b.key] = state;
+  if (state === "shown") data.confused.add(b.step);   // 정답을 본 단계는 ? 헷갈림 자동 표시
+  saveMarks();
+  go(cur);
+  showAnswer();
+  if (b.kind === "th"){ const x = document.querySelector("#desc .blank input"); x && x.focus(); }
+}
+function renderLearnBar(){
+  const bar = $("learnBar");
+  if (!isLearn()){ bar.hidden = true; return; }
+  bar.hidden = false;
+  const all = allBlanks();
+  if (!all.length){
+    $("learnProg").textContent = ready ? "이 풀이에는 학습 빈칸이 없어요. ①에서 프롬프트를 새로 만들어 AI 답변을 다시 받아 주세요." : "";
+    $("learnReset").hidden = true; return;
+  }
+  const done = all.filter(b => data.learn[b.key]).length, ok = all.filter(b => data.learn[b.key] === "ok").length;
+  const here = validBlanks(cur), hereDone = here.filter(b => data.learn[b.key]).length;
+  $("learnProg").textContent = `${here.length ? `이 단계 ${hereDone}/${here.length} · ` : ""}전체 ${done}/${all.length} (스스로 맞힘 ${ok})`;
+  $("learnReset").hidden = !done;
+}
+
+function go(k){
+  if (!data) return;
+  const nk = Math.max(0, Math.min(data.steps.length - 1, k));
+  if (nk !== cur){ pinned = null; focusKey = null; endDraw(true); }
+  cur = nk;
+  if (ready){
+    objs.forEach(o => {
+      const vis = !o.hidden && o.step <= cur && !learnHidden(o);
+      api.setVisible(o.l, vis);
+      if (vis) style(o, o.step === cur);
+    });
+    applyRefs();
+    if (S.autoFit) fitView(cur);
+  }
+  $("count").textContent = `단계 ${cur+1} / ${data.steps.length}`;
+  $("title").innerHTML = `<i style="background:${rgb(colorOf(cur))}"></i>`;
+  $("title").append(stepTitle(cur));
+  renderLearnBar();
+  renderDesc(cur);
+  $("prev").disabled = cur === 0;
+  $("next").disabled = cur === data.steps.length - 1;
+  renderList();
+  syncMarks();
+}
+
+function renderList(){
+  const ol = $("list");
+  const listVertical = S.list === "v";
+  $("listCard").hidden = S.list === "off";
+  ol.className = listVertical ? "" : "h";
+  ol.innerHTML = data.steps.map((s, i) =>
+    `<li><button class="${i===cur?'on':''}"><i style="background:${rgb(colorOf(i))}"></i><span class="n"></span><span class="t"></span></button></li>`).join("");
+  ol.querySelectorAll("button").forEach((b, i) => {
+    b.querySelector(".n").textContent = listVertical ? `${i+1}.` : `${i+1}`;
+    if (data.steps[i].important) b.querySelector(".n").before(Object.assign(document.createElement("span"), {className: "mk s", textContent: "★"}));
+    if (data.confused && data.confused.has(i)) b.querySelector(".n").before(Object.assign(document.createElement("span"), {className: "mk q", textContent: "?"}));
+    b.querySelector(".t").textContent = stepTitle(i, true);
+    b.title = `${i+1}. ${stepTitle(i, true)}`;
+    b.onclick = () => go(i);
+  });
+  if (!listVertical){
+    const on = ol.querySelector("button.on");
+    if (on) ol.scrollLeft = on.parentElement.offsetLeft - ol.clientWidth / 2 + on.offsetWidth / 2;
+  }
+}
+
+// ═════════ 학습 모드: GeoGebra에 직접 그리고 채점 ═════════
+// GeoGebra 도구 번호: 0 이동, 1 점, 2 직선, 3 평행선, 4 수선, 5 교점, 8 수직이등분선, 9 각의 이등분선,
+// 10 원(중심·한 점), 11 원(세 점), 15 선분, 16 다각형, 18 반직선, 19 중점, 20 컴퍼스, 36 각
+const TOOLS = {
+  move: [0, "이동"],
+  lin: [[15,"선분"],[2,"직선"],[18,"반직선"],[4,"수선"],[3,"평행선"],[8,"수직이등분선"],[9,"각의 이등분선"]],
+  circ: [[10,"원(중심·한 점)"],[11,"원(세 점)"],[20,"컴퍼스"]],
+  poly: [[16,"다각형"]],
+  ang: [[36,"각"]],
+  pt: [[1,"점"],[5,"교점"],[19,"중점"]]
+};
+let drawing = null, internalEval = false, qn = 0;
+// 사용자가 GeoGebra에서 무언가를 만들 때마다 불림
+window.__gsAdd = name => {
+  if (!drawing || internalEval || /^(zz|chk|tmp)/.test(name)) return;
+  drawing.user.push(name);
+  try {
+    api.setColor(name, 245, 158, 11);
+    if (api.getObjectType(name) === "point") api.setPointSize(name, 5); else api.setLineThickness(name, 6);
+  } catch(e){}
+  $("dbOX").textContent = "";   // 새로 그리면 이전 O/X 지움
+};
+function listenAdds(){
+  try { api.unregisterAddListener("__gsAdd"); } catch(e){}
+  try { api.registerAddListener("__gsAdd"); } catch(e){}
+}
+function dbMsg(t, cls){ const m = $("dbMsg"); m.textContent = t; m.className = "dbMsg" + (cls ? " " + cls : ""); }
+function setTool(m){
+  try { api.setMode(m); } catch(e){}
+  $("dbTools").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", +x.dataset.mode === m));
+}
+function startDraw(b){
+  if (!ready || !b.valid) return;
+  endDraw(true);
+  drawing = {b, user: [], wrong: 0, timer: null};
+  $("dbOX").textContent = ""; $("dbJudge").disabled = false;
+  $("dbTitle").textContent = `✏️ ${drawLabel(b)} — 그림에 직접 그려 보세요`;
+  const box = $("dbTools"); box.innerHTML = "";
+  const main = TOOLS[b.gk] || TOOLS.lin;
+  [TOOLS.move, ...main, ...(b.gk === "pt" ? [] : TOOLS.pt)].forEach(([m, t]) => {
+    const btn = el("button", "small", t); btn.dataset.mode = m; btn.onclick = () => setTool(m); box.append(btn);
+  });
+  setTool(main[0][0]);
+  dbMsg("도구를 골라 그린 뒤 채점하기를 누르세요. 있는 점을 누르면 그 점에서 이어 그려요.");
+  $("drawBar").hidden = false;
+  renderDesc(cur);
+  if (window.innerWidth <= 860) $("stage").scrollIntoView({behavior: "smooth", block: "start"});
+}
+function clearUser(){
+  if (!drawing) return;
+  internalEval = true;
+  [...drawing.user].reverse().forEach(n => { try { if (api.exists(n)) api.deleteObject(n); } catch(e){} });
+  internalEval = false;
+  drawing.user = [];
+}
+function endDraw(quiet){
+  if (!drawing) return;
+  clearTimeout(drawing.timer);
+  clearUser();
+  try { api.setMode(0); } catch(e){}
+  drawing = null;
+  $("drawBar").hidden = true;
+  if (!quiet && data) go(cur);
+}
+// ── 도형 비교 ──
+function evalTmp(expr){
+  const nm = "zzq" + (qn++);
+  internalEval = true;
+  try {
+    const r = api.evalCommandGetLabels(`${nm}=${expr}`);
+    if (!r) return null;
+    const out = {x: api.getXcoord(nm), y: api.getYcoord(nm), v: api.getValue(nm)};
+    api.deleteObject(nm);
+    return out;
+  } catch(e){ return null; } finally { internalEval = false; }
+}
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const lineDist = (p, g) => { const dx = g.b.x - g.a.x, dy = g.b.y - g.a.y; return Math.abs(dx * (p.y - g.a.y) - dy * (p.x - g.a.x)) / Math.hypot(dx, dy); };
+function geomOf(n){
+  let t; try { t = api.getObjectType(n); } catch(e){ return null; }
+  const k = kindOf(t);
+  try {
+    if (k === "pt") return {k, p: {x: api.getXcoord(n), y: api.getYcoord(n)}};
+    if (k === "lin"){
+      const ok = p => p && isFinite(p.x) && isFinite(p.y);
+      const C = figCenter();
+      const tt = String(t).toLowerCase();
+      // 선분은 두 끝점 (실제 GeoGebra에서 잘 됨)
+      if (tt === "segment"){
+        const e0 = evalTmp(`Point(${n},0)`), e1 = evalTmp(`Point(${n},1)`);
+        if (ok(e0) && ok(e1) && dist(e0, e1) > 1e-6) return {k, a: e0, b: e1, pts: [e0, e1]};
+      }
+      // 직선·반직선·수선·이등분선 등: 그림 가운데 근처 몇 곳에서 가장 가까운 선 위의 점
+      const cand = [[0, 0], [4, 1], [-1, 4], [-4, -2], [2, -4]]
+        .map(([dx, dy]) => evalTmp(`ClosestPoint(${n},(${(C.x + dx).toFixed(4)},${(C.y + dy).toFixed(4)}))`)).filter(ok);
+      let best = null;
+      cand.forEach((p, i) => cand.slice(i + 1).forEach(q => { if (!best || dist(p, q) > dist(best[0], best[1])) best = [p, q]; }));
+      if (best && dist(best[0], best[1]) > 1e-6){
+        const pts = tt === "segment" || tt === "ray" ? cand : best;   // 선분·반직선은 위의 점들 모두 확인
+        return {k, a: best[0], b: best[1], pts};
+      }
+      // 마지막 방법: 방향(단위벡터) 또는 경로 위 점
+      const u = evalTmp(`UnitVector(${n})`);
+      if (cand[0] && ok(u) && Math.hypot(u.x, u.y) > 0.5) return {k, a: cand[0], b: {x: cand[0].x + u.x, y: cand[0].y + u.y}, pts: [cand[0]]};
+      for (const [p0, p1] of [[0, 1], [0, 0.5], [-1, 1]]){
+        const a2 = evalTmp(`Point(${n},${p0})`), b2 = evalTmp(`Point(${n},${p1})`);
+        if (ok(a2) && ok(b2) && dist(a2, b2) > 1e-6) return {k, a: a2, b: b2, pts: [a2, b2]};
+      }
+      return null;
+    }
+    if (k === "circ"){ const c = evalTmp(`Center(${n})`), r = evalTmp(`Radius(${n})`); return c && r ? {k, c, r: r.v} : null; }
+    if (k === "poly"){
+      const cnt = evalTmp(`Length(Vertex(${n}))`); if (!cnt || !(cnt.v > 0)) return null;
+      const pts = []; for (let i = 1; i <= cnt.v; i++){ const q = evalTmp(`Vertex(${n},${i})`); if (q) pts.push(q); }
+      return {k, pts};
+    }
+    if (k === "ang"){
+      const v = api.getValue(n);
+      const m = cmdStr(n).match(/\(\s*([^,()]+?)\s*,\s*([^,()]+?)\s*,\s*([^,()]+?)\s*\)/);
+      let vx = null;
+      if (m && api.exists(m[2]) && api.getObjectType(m[2]) === "point") vx = {x: api.getXcoord(m[2]), y: api.getYcoord(m[2])};
+      return {k, v, vx};
+    }
+  } catch(e){}
+  return null;
+}
+function figCenter(){
+  const xs = [], ys = [];
+  objs.filter(o => o.type === "point" && !o.hidden).forEach(o => {
+    try { const x = api.getXcoord(o.l), y = api.getYcoord(o.l); if (isFinite(x) && isFinite(y)){ xs.push(x); ys.push(y); } } catch(e){}
+  });
+  return xs.length ? {x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2} : {x: 0, y: 0};
+}
+function tolerance(){
+  const xs = [], ys = [];
+  objs.filter(o => o.type === "point" && !o.hidden && o.step <= cur).forEach(o => {
+    try { const x = api.getXcoord(o.l), y = api.getYcoord(o.l); if (isFinite(x) && isFinite(y)){ xs.push(x); ys.push(y); } } catch(e){}
+  });
+  const diag = xs.length ? Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) : 10;
+  return Math.max(diag * 0.025, 0.02);
+}
+function same(t, u, tol){
+  if (!t || !u || t.k !== u.k) return false;
+  if (t.k === "pt") return dist(t.p, u.p) < tol;
+  if (t.k === "lin"){
+    const ang = d => Math.atan2(d.b.y - d.a.y, d.b.x - d.a.x);
+    let diff = Math.abs(ang(t) - ang(u)) % Math.PI; diff = Math.min(diff, Math.PI - diff);
+    return diff < 3 * Math.PI / 180 && u.pts.every(p => lineDist(p, t) < tol);
+  }
+  if (t.k === "circ") return dist(t.c, u.c) < tol && Math.abs(t.r - u.r) < tol;
+  if (t.k === "poly") return t.pts.length === u.pts.length && t.pts.every(p => u.pts.some(q => dist(p, q) < tol));
+  if (t.k === "ang"){
+    const d1 = Math.abs(t.v - u.v), d2 = Math.abs(t.v - (2 * Math.PI - u.v)), lim = 1.5 * Math.PI / 180;
+    return (d1 < lim || d2 < lim) && (!t.vx || !u.vx || dist(t.vx, u.vx) < tol);
+  }
+  return false;
+}
+// 채점하기: 그린 것 중 정답 도형과 같은 것이 있으면 O, 없으면 X
+function judge(){
+  if (!drawing) return;
+  const b = drawing.b, tg = geomOf(b.target), ox = $("dbOX");
+  if (!tg){ dbMsg("정답 도형을 읽지 못해 채점할 수 없어요. 정답 확인을 눌러 주세요.", "bad"); return; }
+  const tol = tolerance();
+  let tried = 0;
+  const mine = drawing.user.filter(n => { try { return api.exists(n); } catch(e){ return false; } })
+    .map(n => { let t = ""; try { t = api.getObjectType(n); } catch(e){} return {n, k: kindOf(t)}; });
+  const same_k = mine.filter(m => m.k === tg.k);
+  for (const m of same_k){
+    if (same(tg, geomOf(m.n), tol)) return judgeOK(ox);
+  }
+  // 다각형이 정답인데 변을 선분·직선으로 하나씩 그린 경우도 인정
+  if (tg.k === "poly"){
+    const lines = mine.filter(m => m.k === "lin").map(m => geomOf(m.n)).filter(Boolean);
+    const P = tg.pts, sides = P.map((p, i) => ({k: "lin", a: p, b: P[(i + 1) % P.length], pts: [p, P[(i + 1) % P.length]]}));
+    if (lines.length && sides.every(sd => lines.some(u => same(sd, u, tol)))) return judgeOK(ox);
+  }
+  // 채점할 만한 도형이 없음 (보조로 찍은 점만 있는 경우 등)
+  const real = mine.filter(m => m.k !== "pt" || tg.k === "pt");
+  if (!real.length){ ox.textContent = ""; dbMsg(`먼저 그림에 ${DRAW_LABEL[tg.k] ? DRAW_LABEL[tg.k].split(" ")[0] : "도형"}을 그려 보세요.`, "bad"); return; }
+  drawing.wrong++;
+  ox.textContent = "X"; ox.className = "ox x";
+  dbMsg("틀렸어요. 되돌리기로 지우고 다시 그려 보세요.", "bad");
+}
+function judgeOK(ox){ ox.textContent = "O"; ox.className = "ox o"; drawSuccess(); }
+$("dbJudge").onclick = () => {
+  if (!drawing){ dbMsg("그리기가 끝났어요. 빈칸을 다시 눌러 주세요.", "bad"); return; }
+  dbMsg("채점 중…");
+  try { judge(); }
+  catch(e){ dbMsg("채점하지 못했어요: " + e.message, "bad"); console.error(e); }
+};
+function flashTarget(b){
+  const o = objs.find(o => o.l === b.target); if (!o) return;
+  try { api.setColor(o.l, 22, 163, 110); if (o.type !== "point") api.setLineThickness(o.l, 9); } catch(e){}
+  setTimeout(() => { try { if (ready && api.exists(o.l) && api.getVisible(o.l)) style(o, o.step === cur); } catch(e){} }, 1300);
+}
+function drawSuccess(){
+  const b = drawing.b;
+  clearUser();
+  try { api.setMode(0); } catch(e){}
+  clearTimeout(drawing.timer); drawing = null;
+  dbMsg("정답이에요!", "ok"); $("dbJudge").disabled = true;
+  setTimeout(() => { if (!drawing) $("drawBar").hidden = true; }, 1200);
+  setLearn(b, "ok");
+  flashTarget(b);
+}
+$("dbClose").onclick = () => endDraw();
+$("dbUndo").onclick = () => {
+  if (!drawing) return;
+  internalEval = true;
+  while (drawing.user.length){
+    const n = drawing.user.pop();
+    try { if (api.exists(n)){ api.deleteObject(n); break; } } catch(e){}
+  }
+  internalEval = false;
+  $("dbOX").textContent = "";
+  dbMsg(drawing.user.length ? "하나 지웠어요." : "다 지웠어요. 다시 그려 보세요.");
+};
+$("dbShow").onclick = () => {
+  if (!drawing) return;
+  const b = drawing.b;
+  endDraw(true);
+  setLearn(b, "shown");
+  flashTarget(b);
+};
+
+function showAnswer(){
+  $("ansCard").hidden = !data.answer && !data.checkRes.length;
+  $("answer").textContent = data.answer || "(답 없음)";
+  // 학습 모드: 빈칸을 다 채우거나 '최종 답 보기'를 누르기 전엔 답·검산을 가림
+  const all = allBlanks(), lock = isLearn() && all.length && !data.ansShown && all.some(b => !data.learn[b.key]);
+  $("ansShow").hidden = !lock; $("answer").hidden = !!lock;
+  $("note").hidden = !data.note || !!lock;
+  $("note").textContent = data.note ? "풀이 확인 필요: " + data.note : "";
+  const nBad = data.checkRes.filter(r => !r.ok).length;
+  $("checkBox").hidden = !data.checkRes.length || !!lock;
+  $("checkBox").open = S.checkOpen;
+  $("checkSum").textContent = nBad ? `검산 보기 · ✗ ${nBad}개 불일치` : `검산 보기 · ✓ 모두 일치`;
+  $("checkSum").style.color = nBad ? "var(--bad)" : "";
+  $("checks").innerHTML = data.checkRes.map(() => `<li></li>`).join("");
+  [...$("checks").children].forEach((li, i) => {
+    const r = data.checkRes[i];
+    const b = document.createElement("b");
+    b.textContent = r.ok ? "✓ 검산 일치" : "✗ 검산 불일치";
+    b.style.color = r.ok ? "var(--ok)" : "var(--bad)";
+    li.append(b, `${r.c.text || r.c.expr}: AI ${r.c.expect} / 그림 측정 ${r.v == null ? "실패" : +r.v.toFixed(3)}`);
+  });
+}
+
+function fitView(upto){
+  if (!api || !objs.length) return;
+  const last = upto == null ? (data ? data.steps.length - 1 : 0) : upto;
+  const xs = [], ys = [];
+  const add = (x, y) => { if (isFinite(x) && isFinite(y)){ xs.push(x); ys.push(y); } };
+  objs.filter(o => !o.hidden && o.step <= last).forEach(o => {
+    if (o.type === "point") add(api.getXcoord(o.l), api.getYcoord(o.l));
+    else if (o.type === "circle"){
+      try {
+        api.evalCommand(`tmpCz=Center(${o.l})`); api.evalCommand(`tmpRz=Radius(${o.l})`);
+        const cx = api.getXcoord("tmpCz"), cy = api.getYcoord("tmpCz"), r = api.getValue("tmpRz");
+        add(cx - r, cy - r); add(cx + r, cy + r);
+        api.deleteObject("tmpCz"); api.deleteObject("tmpRz");
+      } catch(e){}
+    }
+  });
+  if (!xs.length) return;
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const stg = $("stage"), W = stg.clientWidth, H = stg.clientHeight;
+  const w = Math.max(x1 - x0, 1) * 1.3, h = Math.max(y1 - y0, 1) * 1.3;
+  const s = Math.max(w / W, h / H), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  api.setCoordSystem(cx - W*s/2, cx + W*s/2, cy - H*s/2, cy + H*s/2);
+}
+
+// ───────── 그리기 흐름 ─────────
+function drawFromReply(){
+  const msg = $("drawMsg");
+  $("fixRow").hidden = true; $("fixHint").hidden = true;
+  try { data = parseReply($("reply").value); }
+  catch(e){
+    msg.textContent = e.message + "\nAI에게 \"JSON 하나만 다시 출력해줘\"라고 요청해 보세요."; msg.className = "msg bad";
+    lastErrors = [e.message]; lastCheckFails = []; $("fixRow").hidden = false; $("fixHint").hidden = false;
+    return;
+  }
+  data.replyText = $("reply").value; data.problem = $("problem").value; data.solution = $("solution").value;
+  store.set("reply", data.replyText);
+  recordHistory();
+  if (!ready){ pendingDraw = true; msg.textContent = "GeoGebra가 아직 준비되지 않았어요. 준비되면 자동으로 그립니다."; msg.className = "msg"; return; }
+  build();
+  showAnswer();
+  lastCheckFails = data.checkRes.filter(r => !r.ok && r.v != null);
+  const probs = lastErrors.length + lastCheckFails.length;
+  if (probs){
+    msg.textContent = [...lastErrors, ...lastCheckFails.map(r => `검산 불일치: ${r.c.expr} → AI ${r.c.expect}, 측정 ${+r.v.toFixed(3)}`)].join("\n");
+    msg.className = "msg bad";
+    $("fixRow").hidden = false; $("fixHint").hidden = false;
+  } else {
+    msg.textContent = `${data.steps.length}단계를 그렸어요.`; msg.className = "msg ok";
+  }
+  $("noSteps").hidden = true; $("stepBox").hidden = false; $("listCard").hidden = S.list === "off"; $("pdfCard").hidden = false;
+  showProblem();
+  go(0);
+  if (!probs) tab("p3");
+}
+
+function fixPrompt(){
+  const lines = [...lastErrors];
+  lastCheckFails.forEach(r => lines.push(`검산 불일치: ${r.c.expr} 의 실제 측정값은 ${+r.v.toFixed(4)}인데 네 값은 ${r.c.expect}이다. 풀이 계산이나 좌표(조건을 정확히 만족하는지)를 다시 확인하라.`));
+  return `네가 준 JSON을 GeoGebra에서 실행했더니 아래 문제가 생겼다.
+
+${lines.join("\n")}
+
+원인을 찾아 고친 뒤, 처음 규칙(이름=명령 형태, 영문 이름, 허용된 명령어, LaTeX 금지, Polygon 대신 Segment 등)을 지켜서 전체 JSON을 처음부터 끝까지 다시 출력하라. JSON 외의 말은 쓰지 마라.`;
+}
+
+// ───────── 이벤트 ─────────
+// ───────── 설정 ─────────
+const ICON = {
+  sun: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>`,
+  moon: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>`,
+  auto: `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg>`
+};
+function applyLook(){
+  document.body.dataset.font = S.font;
+  if (S.theme === "light" || S.theme === "dark") document.documentElement.dataset.theme = S.theme;
+  else delete document.documentElement.dataset.theme;
+}
+const DEFAULTS = {cmode:"current", showProb:true, autoFit:true, list:"h", checkOpen:false, pointLabels:true, valueLabels:true, font:"m", theme:"auto", mode:"understand"};
+let S = {...DEFAULTS};
+try { Object.assign(S, JSON.parse(store.get("settings") || "{}")); } catch(e){}
+const SETTINGS = [
+  {key:"theme", label:"화면 모드", type:"seg", icons:true, opts:[["light","밝은 모드",ICON.sun],["dark","다크 모드",ICON.moon],["auto","기기 설정 따르기",ICON.auto]]},
+  {key:"cmode", label:"단계별 도형 색", help:"현재 단계만: 지난 단계 요소는 검은색", type:"seg", opts:[["current","현재 단계만"],["accum","누적"]]},
+  {key:"showProb", label:"풀이 보기 위에 문제 표시", type:"bool"},
+  {key:"autoFit", label:"단계마다 화면 자동 맞춤", type:"bool"},
+  {key:"list", label:"단계 목록", type:"seg", opts:[["h","가로"],["v","세로"],["off","숨김"]]},
+  {key:"checkOpen", label:"검산 결과 펼쳐 두기", type:"bool"},
+  {key:"pointLabels", label:"점 이름 표시", type:"bool"},
+  {key:"valueLabels", label:"길이·각도 값 표시", help:"주어진 길이, 측정값, 각도 숫자", type:"bool"},
+  {key:"font", label:"설명 글자 크기", type:"seg", opts:[["s","작게"],["m","보통"],["l","크게"]]}
+];
+function setS(key, val){
+  S[key] = val;
+  store.set("settings", JSON.stringify(S));
+  syncControls();
+  if (key === "showProb") showProblem();
+  if (key === "autoFit" && val && ready && data) fitView(cur);
+  if (key === "list" && data) renderList();
+  if (key === "checkOpen") $("checkBox").open = val;
+  if (key === "font" || key === "theme") applyLook();
+  if (["cmode","pointLabels","valueLabels"].includes(key) && ready && data) go(cur);
+  if (key === "mode" && data){ endDraw(true); go(cur); showAnswer(); }
+}
+function renderSettings(){
+  $("setRows").innerHTML = SETTINGS.map(st => `<div class="setRow"><span>${st.label}${st.help ? `<br><small>${st.help}</small>` : ""}</span>${
+    st.type === "bool"
+      ? `<button class="switch" role="switch" data-k="${st.key}" aria-label="${st.label}"></button>`
+      : `<div class="seg${st.icons ? " icons" : ""}" role="group" aria-label="${st.label}">${st.opts.map(([v, t, ic]) => st.icons
+          ? `<button data-k="${st.key}" data-v="${v}" aria-label="${t}" title="${t}">${ic}</button>`
+          : `<button data-k="${st.key}" data-v="${v}">${t}</button>`).join("")}</div>`
+  }</div>`).join("");
+  $("setRows").querySelectorAll("button").forEach(b => b.onclick = () => {
+    const k = b.dataset.k;
+    setS(k, b.dataset.v != null ? b.dataset.v : !S[k]);
+  });
+  syncControls();
+}
+function syncControls(){
+  $("setRows").querySelectorAll("button").forEach(b => {
+    const k = b.dataset.k;
+    if (b.dataset.v != null) b.setAttribute("aria-pressed", S[k] === b.dataset.v);
+    else b.setAttribute("aria-checked", !!S[k]);
+  });
+  document.querySelectorAll(".modeSeg button").forEach(b => b.setAttribute("aria-pressed", S.mode === b.dataset.mode));
+  $("autoFit").setAttribute("aria-pressed", S.autoFit);
+  $("autoFit").textContent = S.autoFit ? "자동 맞춤 켜짐" : "자동 맞춤 꺼짐";
+}
+function openSettings(open){
+  $("setWrap").hidden = !open;
+  if (open) $("setClose").focus();
+}
+$("gear").onclick = () => openSettings(true);
+$("setClose").onclick = () => openSettings(false);
+$("setWrap").addEventListener("click", e => { if (e.target === $("setWrap")) openSettings(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("setWrap").hidden) openSettings(false); });
+let resetArmed = false;
+$("resetInputs").onclick = () => {
+  if (!resetArmed){ resetArmed = true; $("resetInputs").textContent = "한 번 더 누르면 지워요"; setTimeout(() => { resetArmed = false; $("resetInputs").textContent = "지우기"; }, 3000); return; }
+  ["problem","solution","reply"].forEach(id => { $(id).value = ""; store.set(id, ""); });
+  resetArmed = false; $("resetInputs").textContent = "지웠어요";
+};
+applyLook();
+renderSettings();
+
+$("problem").value = store.get("problem");
+$("solution").value = store.get("solution");
+$("solution").addEventListener("input", () => store.set("solution", $("solution").value));
+$("reply").value = store.get("reply");
+$("problem").addEventListener("input", () => store.set("problem", $("problem").value));
+$("mkPrompt").onclick = () => {
+  if (!$("problem").value.trim() && !$("hasImg").checked){ $("problem").focus(); return; }
+  $("prompt").value = buildPrompt($("problem").value, $("solution").value, $("hasImg").checked);
+  $("promptCard").hidden = false; $("copyMsg").textContent = "";
+};
+$("copyPrompt").onclick = () => copyText($("prompt").value, $("copyMsg"));
+$("toP2").onclick = () => { tab("p2"); $("reply").focus(); };
+$("draw").onclick = drawFromReply;
+$("sample").onclick = () => { $("reply").value = JSON.stringify(SAMPLE, null, 2); drawFromReply(); };
+$("copyFix").onclick = () => copyText(fixPrompt(), $("drawMsg"));
+$("prev").onclick = () => go(cur - 1);
+$("next").onclick = () => go(cur + 1);
+$("autoFit").onclick = () => setS("autoFit", !S.autoFit);
+document.querySelectorAll(".modeSeg button").forEach(b => b.onclick = () => setS("mode", b.dataset.mode));
+$("ansShow").onclick = () => { if (data){ data.ansShown = true; showAnswer(); } };
+let learnResetArmed = false;
+$("learnReset").onclick = () => {
+  if (!data) return;
+  if (!learnResetArmed){
+    learnResetArmed = true; $("learnReset").textContent = "한 번 더 누르면 빈칸을 모두 비워요";
+    setTimeout(() => { learnResetArmed = false; $("learnReset").textContent = "다시 풀기"; }, 3000);
+    return;
+  }
+  learnResetArmed = false; $("learnReset").textContent = "다시 풀기";
+  endDraw(true);
+  data.learn = {}; data.ui = {typed: {}, wrong: {}}; data.ansShown = false;
+  saveMarks(); go(cur); showAnswer();
+};
+function showProblem(){
+  const t = $("problem").value.trim();
+  $("probText").textContent = t || "(그림으로 준 문제)";
+  $("probCard").hidden = !S.showProb;
+  $("openProb").hidden = S.showProb;
+}
+$("closeProb").onclick = () => setS("showProb", false);
+$("openProb").onclick = () => setS("showProb", true);
+$("fit").onclick = () => ready && fitView(cur);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && drawing && document.querySelectorAll(".modal:not([hidden])").length === 0){ endDraw(); return; }
+  if (/TEXTAREA|INPUT/.test(e.target.tagName) || !data) return;
+  if (e.key === "ArrowRight") go(cur + 1);
+  if (e.key === "ArrowLeft") go(cur - 1);
+});
+let rt;
+window.addEventListener("resize", () => {
+  clearTimeout(rt);
+  rt = setTimeout(() => { if (api){ const s = $("stage"); api.setSize(s.clientWidth, s.clientHeight); if (data && S.autoFit) fitView(cur); } }, 150);
+});
+
+// ═════════ ★ 중요(AI 표시) · ? 헷갈림(내가 표시) ═════════
+// ═════════ 🔖 책갈피 저장 · 최근 기록(3개) ═════════
+let curHist = null, curSaved = null, pendingSave = false;
+// 지금 그린 풀이를 로그인한 사용자의 최근 기록·저장 목록과 연결 (extra: 로그인 전에 찍어 둔 ? 표시)
+function attachRecord(extra, extraLearn){
+  curHist = null; curSaved = null;
+  const u = Users.current(); if (!u || !data) return;
+  const reply = data.replyText;
+  const sv = u.saved.find(s => s.reply === reply);
+  let rec = u.history.find(h => h.reply === reply);
+  if (rec) u.history = [rec, ...u.history.filter(h => h !== rec)];
+  else { rec = {id: randHex(6), confused: [], reply}; u.history.unshift(rec); }
+  u.history = u.history.slice(0, HIST_MAX);   // 최근 3개만 남기고 자동 삭제
+  Object.assign(rec, {ts: Date.now(), problem: data.problem, solution: data.solution, answer: data.answer, steps: data.steps.length});
+  const n = data.steps.length;
+  data.confused = new Set([...((sv ? sv.confused : rec.confused) || []), ...(extra || [])].filter(i => Number.isInteger(i) && i >= 0 && i < n));
+  data.learn = Object.assign({}, (sv ? sv.learn : rec.learn) || {}, extraLearn || {});   // 학습 모드 진행(빈칸별 ok/shown)
+  curHist = rec.id; curSaved = sv ? sv.id : null;
+  saveMarks();
+}
+function recordHistory(){ data.confused = new Set(); data.learn = {}; attachRecord(); }
+// ? 표시를 최근 기록과 저장한 문제 양쪽에 같이 기록 → 기록이 지워져도 저장본에는 그대로 남음
+function saveMarks(){
+  const u = Users.current(); if (!u || !data) return;
+  const arr = [...data.confused].sort((a, b) => a - b);
+  [u.history.find(h => h.id === curHist), u.saved.find(s => s.id === curSaved)].forEach(r => { if (r){ r.confused = arr.slice(); r.learn = Object.assign({}, data.learn); } });
+  Users.save();
+}
+const isSaved = () => { const u = Users.current(); return !!(u && curSaved && u.saved.some(s => s.id === curSaved)); };
+function toggleSave(){
+  if (!data) return;
+  const u = Users.current();
+  if (!u){
+    openAuth("login"); pendingSave = true;
+    $("authMsg").className = "msg"; $("authMsg").textContent = "로그인하면 이 풀이를 저장하고 프로필에서 다시 볼 수 있어요.";
+    return;
+  }
+  if (isSaved()){
+    u.saved = u.saved.filter(s => s.id !== curSaved); curSaved = null;
+  } else {
+    const ex = u.saved.find(s => s.reply === data.replyText);
+    if (ex) curSaved = ex.id;
+    else {
+      const rec = {id: randHex(6), ts: Date.now(), problem: data.problem, solution: data.solution, reply: data.replyText,
+                   answer: data.answer, steps: data.steps.length, confused: [...data.confused].sort((a, b) => a - b), learn: Object.assign({}, data.learn)};
+      u.saved.unshift(rec); curSaved = rec.id;
+    }
+  }
+  Users.save(); syncMarks(); renderRecords();
+}
+$("saveBtn").onclick = toggleSave;
+function syncMarks(){
+  if (!data) return;
+  const on = data.confused.has(cur), sv = isSaved();
+  $("saveBtn").setAttribute("aria-pressed", sv);
+  $("saveTxt").textContent = sv ? "저장됨" : "저장";
+  $("saveBtn").title = sv ? "저장 취소 (프로필의 저장한 문제에서 빠져요)" : (Users.current() ? "이 풀이를 저장 — 프로필에서 다시 볼 수 있어요" : "로그인하면 저장할 수 있어요");
+  $("impBadge").hidden = !data.steps[cur].important;
+  $("confBtn").setAttribute("aria-pressed", on);
+  $("confBtn").title = Users.current() ? "헷갈리는 단계 표시" : "헷갈리는 단계 표시 (로그인하면 기록에 저장돼요)";
+  $("pdfConf").hidden = !data.confused.size;
+}
+$("confBtn").onclick = () => {
+  if (!data) return;
+  data.confused.has(cur) ? data.confused.delete(cur) : data.confused.add(cur);
+  saveMarks(); syncMarks(); renderList();
+};
+
+// ═════════ PDF 정리 ═════════
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const PDF_LIBS = ["https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js",
+                  "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"];
+async function loadPdfLib(){
+  if (window.html2pdf) return;
+  for (const src of PDF_LIBS){
+    try {
+      await new Promise((ok, bad) => { const sc = document.createElement("script"); sc.src = src; sc.onload = ok; sc.onerror = bad; document.head.append(sc); });
+      if (window.html2pdf) return;
+    } catch(e){}
+  }
+  throw new Error("PDF 도구를 불러오지 못했어요.");
+}
+function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+const PDF_CSS = `.pdoc{width:760px;padding:6px 4px;font-family:"Noto Sans KR",system-ui,sans-serif;color:#111;background:#fff;font-size:13px;line-height:1.65}
+.pdoc h1{font-size:22px;margin:0}.pdoc .meta{color:#666;font-size:12px;margin:2px 0 14px}
+.pdoc .box{border:1px solid #d9dce1;border-radius:8px;padding:10px 12px;margin-bottom:10px;white-space:pre-line}
+.pdoc .lbl{display:block;font-size:11px;color:#666;font-weight:700;margin-bottom:2px}
+.pdoc .ans{font-size:16px;font-weight:700}.pdoc .warn{color:#c62828}
+.pdoc .pstep{display:grid;grid-template-columns:300px 1fr;gap:14px;border:1px solid #e3e5e8;border-radius:8px;padding:10px;margin-bottom:10px;break-inside:avoid;page-break-inside:avoid}
+.pdoc .pstep.star{border:2px solid #f2b705;background:#fffbea}
+.pdoc .pstep.conf{border:2px dashed #a855f7;background:#faf5ff}
+.pdoc .pstep.star.conf{border:2px solid #f2b705;outline:2px dashed #a855f7;outline-offset:2px}
+.pdoc .cbadge{color:#7e22ce;margin-left:6px}
+.pdoc .pstep img{width:300px;border:1px solid #eee;border-radius:6px;background:#fff;display:block}
+.pdoc .st{font-weight:700;font-size:14px;margin-bottom:4px}.pdoc .badge{color:#a16207;margin-left:6px}
+.pdoc .d{white-space:pre-line}.pdoc .noimg{color:#999;font-size:12px}`;
+
+function buildPdfDoc(idx, shots){
+  const wrap = el("div", "pdoc");
+  const st = el("style", null, PDF_CSS); wrap.append(st);
+  const u = Users.current();
+  wrap.append(el("h1", null, "기하 풀이 정리"));
+  const d = new Date();
+  wrap.append(el("div", "meta", `${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}${u ? " · " + u.name : ""}${idx.length < data.steps.length ? " · 헷갈린 단계만" : ""}`));
+  const prob = el("div", "box"); prob.append(el("span", "lbl", "문제"), $("problem").value.trim() || "(그림으로 준 문제)"); wrap.append(prob);
+  const ans = el("div", "box"); ans.append(el("span", "lbl", "최종 답"), el("span", "ans", data.answer || "(답 없음)"));
+  if (data.note) ans.append(el("div", "warn", "풀이 확인 필요: " + data.note));
+  if (data.checkRes.length){
+    const bad = data.checkRes.filter(r => !r.ok).length;
+    ans.append(el("div", bad ? "warn" : null, bad ? `검산: ${bad}개 불일치` : "검산: 모두 일치"));
+  }
+  wrap.append(ans);
+  idx.forEach(i => {
+    const s = data.steps[i], starred = !!s.important, conf = data.confused.has(i);
+    const box = el("div", "pstep" + (starred ? " star" : "") + (conf ? " conf" : ""));
+    const left = el("div");
+    if (shots[i]){ const img = el("img"); img.src = shots[i]; img.alt = `${i+1}단계 그림`; left.append(img); }
+    else left.append(el("div", "noimg", "(그림 없음)"));
+    const right = el("div");
+    const t = el("div", "st", `${i+1}. ${s.title}`);
+    if (starred) t.append(el("span", "badge", "★ 중요"));
+    if (conf) t.append(el("span", "cbadge", "? 헷갈림"));
+    right.append(t, el("div", "d", fill(plainDesc(s.desc, i))));
+    box.append(left, right);
+    wrap.append(box);
+  });
+  return wrap;
+}
+
+function printFallback(doc){
+  const w = window.open("", "_blank");
+  if (!w){ throw new Error("팝업이 막혀 있어요. 팝업을 허용하고 다시 시도하세요."); }
+  w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>기하 풀이 정리</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet"></head><body>${doc.outerHTML}</body></html>`);
+  w.document.close();
+  setTimeout(() => w.print(), 800);
+}
+
+let pdfBusy = false;
+async function exportPDF(onlyConf){
+  if (!data || !ready || pdfBusy) return;
+  pdfBusy = true;
+  const msg = $("pdfMsg"); msg.className = "msg";
+  [$("pdfAll"), $("pdfConf")].forEach(b => b.disabled = true);
+  const idx = data.steps.map((_, i) => i).filter(i => !onlyConf || data.confused.has(i));
+  const saved = cur, shots = {};
+  let docEl = null;
+  endDraw(true); pdfFull = true;
+  try {
+    for (let n = 0; n < idx.length; n++){
+      const i = idx[n];
+      msg.textContent = `단계 그림 만드는 중… (${n+1}/${idx.length})`;
+      go(i); fitView(i);
+      await sleep(250);
+      try { shots[i] = "data:image/png;base64," + api.getPNGBase64(2, false, 144); } catch(e){ shots[i] = null; }
+    }
+    pdfFull = false;
+    go(saved); fitView(saved);
+    docEl = buildPdfDoc(idx, shots);
+    const holder = el("div"); holder.style.cssText = "position:fixed;left:-10000px;top:0;background:#fff";
+    holder.append(docEl); document.body.append(holder);
+    msg.textContent = "PDF 만드는 중…";
+    const name = (($("problem").value.trim().split("\n")[0] || "기하풀이").slice(0, 20).replace(/[\\/:*?"<>|]/g, "")) + "_풀이정리.pdf";
+    try {
+      await loadPdfLib();
+      await window.html2pdf().set({
+        margin: [10, 10, 12, 10], filename: name,
+        image: {type: "jpeg", quality: 0.95},
+        html2canvas: {scale: 2, useCORS: true, backgroundColor: "#ffffff"},
+        jsPDF: {unit: "mm", format: "a4", orientation: "portrait"},
+        pagebreak: {mode: ["css", "legacy"], avoid: ".pstep"}
+      }).from(docEl).save();
+      msg.textContent = "PDF를 저장했어요."; msg.className = "msg ok";
+    } catch(e){
+      printFallback(docEl);
+      msg.textContent = "인쇄 창이 열렸어요. 대상에서 'PDF로 저장'을 고르세요."; msg.className = "msg";
+    }
+    holder.remove();
+  } catch(e){
+    msg.textContent = e.message; msg.className = "msg bad";
+  } finally {
+    if (pdfFull){ pdfFull = false; go(saved); }
+    pdfBusy = false;
+    [$("pdfAll"), $("pdfConf")].forEach(b => b.disabled = false);
+  }
+}
+$("pdfAll").onclick = () => exportPDF(false);
+$("pdfConf").onclick = () => exportPDF(true);
+
+// ═════════ 로그인 · 회원가입 · 프로필 ═════════
+function openModal(id, open){
+  $(id).hidden = !open;
+  if (open){ const f = $(id).querySelector("input:not([type=checkbox]):not([hidden]), button"); f && f.focus(); }
+}
+document.querySelectorAll(".modal [data-close]").forEach(b => b.onclick = () => openModal(b.closest(".modal").id, false));
+document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m) openModal(m.id, false); }));
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".modal:not([hidden])").forEach(m => openModal(m.id, false)); });
+
+function renderUserBox(){
+  const u = Users.current(), box = $("userBox");
+  renderRecords();
+  box.innerHTML = "";
+  if (u){
+    const b = el("button", "profile"); b.id = "btnProfile"; b.title = "내 프로필";
+    b.append(el("span", "av", (u.name || u.id).slice(0, 1).toUpperCase()), el("span", null, u.name || u.id));
+    b.onclick = openProfile;
+    box.append(b);
+  } else {
+    const l = el("button", "small", "로그인"); l.onclick = () => openAuth("login");
+    const s = el("button", "small primary", "회원가입"); s.onclick = () => openAuth("signup");
+    box.append(l, s);
+  }
+}
+
+let authMode = "login";
+function openAuth(mode){
+  authMode = mode; pendingSave = false;
+  const su = mode === "signup";
+  $("authTitle").textContent = su ? "회원가입" : "로그인";
+  $("authSubmit").textContent = su ? "가입하고 로그인" : "로그인";
+  $("fName").hidden = !su; $("fPw2").hidden = !su;
+  $("aPw").autocomplete = su ? "new-password" : "current-password";
+  $("authSwitchTxt").textContent = su ? "이미 계정이 있나요?" : "처음이신가요?";
+  $("authSwitch").textContent = su ? "로그인" : "회원가입";
+  $("authMsg").textContent = ""; $("authMsg").className = "msg bad";
+  ["aName","aId","aPw","aPw2"].forEach(i => $(i).value = "");
+  openModal("authWrap", true);
+  (su ? $("aName") : $("aId")).focus();
+}
+$("authSwitch").onclick = () => { const p = pendingSave; openAuth(authMode === "login" ? "signup" : "login"); pendingSave = p; };
+$("authForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const msg = $("authMsg"); msg.textContent = "";
+  const id = $("aId").value.trim(), pw = $("aPw").value, keep = $("aKeep").checked;
+  try {
+    if (!/^[A-Za-z0-9_]{3,20}$/.test(id)) throw new Error("아이디는 영문·숫자·밑줄 3~20자로 써 주세요.");
+    if (pw.length < 6) throw new Error("비밀번호는 6자 이상이어야 해요.");
+    $("authSubmit").disabled = true;
+    if (authMode === "signup"){
+      const name = $("aName").value.trim();
+      if (!name) throw new Error("이름(닉네임)을 입력해 주세요.");
+      if (pw !== $("aPw2").value) throw new Error("비밀번호 확인이 일치하지 않아요.");
+      // 로그인 전에 쓰던 입력·설정을 새 계정으로 옮김
+      const kv = {};
+      ["problem","solution","reply","settings"].forEach(k => { const v = store.guest(k); if (v) kv[k] = v; });
+      await Users.signup({id, name, pw, kv});
+    } else {
+      await Users.login(id, pw);
+    }
+    Users.setSession(id, keep);
+    openModal("authWrap", false);
+    onUserChanged();
+  } catch(err){
+    msg.textContent = err.message;
+  } finally {
+    $("authSubmit").disabled = false;
+  }
+});
+
+function fmtDate(t){ const d = new Date(t); return `${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`; }
+function openProfile(){
+  const u = Users.current(); if (!u) return;
+  $("pAv").textContent = (u.name || u.id).slice(0, 1).toUpperCase();
+  $("pName").textContent = u.name || u.id;
+  $("profMsg").textContent = "";
+  renderRecords();
+  delArmed = false; $("delUser").textContent = "회원 탈퇴";
+  openModal("profWrap", true);
+}
+// 저장한 문제 창 · 프로필 · 헤더 책갈피 개수를 한꺼번에 갱신
+function renderRecords(){
+  const u = Users.current(), n = u ? u.saved.length : 0;
+  const top = $("savedOpen"); top.querySelector(".badge")?.remove();
+  if (n) top.append(el("span", "badge", n > 99 ? "99+" : String(n)));
+  $("savedCount").textContent = u ? `${n}개` : "";
+  $("savedLogin").hidden = !!u;
+  $("savedHint").hidden = !u || !n;
+  if (u) renderRecList($("savedList"), "saved", "아직 저장한 문제가 없어요. 풀이 보기에서 책갈피(저장) 버튼을 누르세요.");
+  else { $("savedList").innerHTML = ""; $("savedList").append(el("li", "none", "로그인하면 풀이를 저장하고 여기서 다시 볼 수 있어요.")); }
+  if (!u) return;
+  $("pMeta").textContent = `@${u.id} · 가입 ${fmtDate(u.createdAt).split(" ")[0]} · 저장한 문제 ${n}개`;
+  $("profSavedTxt").textContent = `저장한 문제 보기 (${n})`;
+  renderRecList($("histList"), "history", "아직 기록이 없어요. 풀이를 그리면 최근 3개까지 자동으로 남아요.");
+}
+function openSaved(){ renderRecords(); openModal("savedWrap", true); }
+$("savedOpen").onclick = openSaved;
+$("profSaved").onclick = () => { openModal("profWrap", false); openSaved(); };
+$("savedLoginBtn").onclick = () => { openModal("savedWrap", false); openAuth("login"); };
+function openRecord(h){
+  $("problem").value = h.problem || ""; $("solution").value = h.solution || ""; $("reply").value = h.reply || "";
+  store.set("problem", $("problem").value); store.set("solution", $("solution").value);
+  openModal("profWrap", false); openModal("savedWrap", false);
+  drawFromReply();
+}
+function renderRecList(ul, kind, emptyText){
+  const u = Users.current(), list = u[kind];
+  ul.innerHTML = "";
+  if (!list.length){ ul.append(el("li", "none", emptyText)); return; }
+  list.forEach(h => {
+    const li = el("li");
+    const b = el("button", "open");
+    const first = (h.problem || "").trim().split("\n")[0] || "(그림 문제)";
+    const marks = h.confused && h.confused.length ? ` · ? 헷갈림 ${h.confused.length}개` : "";
+    const inSaved = kind === "history" && u.saved.some(s => s.reply === h.reply) ? " · 저장됨" : "";
+    b.append(el("span", null, first.length > 40 ? first.slice(0, 40) + "…" : first),
+             el("small", null, `${kind === "saved" ? "저장 " : ""}${fmtDate(h.ts)} · ${h.steps || "?"}단계${marks}${inSaved}`));
+    b.onclick = () => openRecord(h);
+    const label = kind === "saved" ? "저장 취소" : "기록 삭제";
+    const x = el("button", "del", "✕"); x.title = label; x.setAttribute("aria-label", label);
+    let armed = false, t;
+    x.onclick = () => {
+      // 저장한 문제는 실수로 지우지 않게 두 번 눌러야 삭제
+      if (kind === "saved" && !armed){
+        armed = true; x.textContent = "삭제"; x.classList.add("armed");
+        t = setTimeout(() => { armed = false; x.textContent = "✕"; x.classList.remove("armed"); }, 3000);
+        return;
+      }
+      clearTimeout(t);
+      u[kind] = u[kind].filter(k => k !== h);
+      if (kind === "saved" && h.id === curSaved) curSaved = null;
+      Users.save(); renderRecords(); syncMarks();
+    };
+    li.append(b, x); ul.append(li);
+  });
+}
+$("logout").onclick = () => { Users.setSession(null); openModal("profWrap", false); onUserChanged(); };
+let delArmed = false;
+$("delUser").onclick = () => {
+  const u = Users.current(); if (!u) return;
+  if (!delArmed){ delArmed = true; $("delUser").textContent = "정말 탈퇴(한 번 더)"; return; }
+  Users.remove(u.id); Users.setSession(null); openModal("profWrap", false); onUserChanged();
+};
+// ═════════ 사용자 정보 파일 (설정 창) ═════════
+function renderInfoFile(){
+  const st = $("infoStatus"), box = $("infoBtns");
+  box.innerHTML = "";
+  const btn = (t, f, primary) => { const b = el("button", "small" + (primary ? " primary" : ""), t); b.onclick = async () => { try { await f(); } catch(e){ if (e.name !== "AbortError") InfoFile.set("err", e.message); } }; box.append(b); };
+  const n = Object.keys(Users.db.users).length;
+  if (InfoFile.supported){
+    if (InfoFile.state === "on"){
+      st.textContent = `연결됨: ${InfoFile.handle.name} · 계정 ${n}개 · 바뀔 때마다 자동 저장`;
+      btn("다른 파일 열기", () => InfoFile.open());
+    } else if (InfoFile.state === "needPerm"){
+      st.textContent = `${InfoFile.handle.name} — 다시 연결이 필요해요(브라우저 보안상 한 번 눌러 주세요)`;
+      btn("다시 연결", () => InfoFile.reconnect(), true);
+      btn("다른 파일 열기", () => InfoFile.open());
+    } else {
+      st.textContent = InfoFile.error || `연결된 파일 없음 · 지금은 이 브라우저에만 저장 중 (계정 ${n}개)`;
+      btn("정보 파일 열기", () => InfoFile.open(), true);
+      btn("새로 만들기", () => InfoFile.create());
+    }
+  } else {
+    st.textContent = InfoFile.error || `이 브라우저는 파일 자동 저장을 지원하지 않아요. 내려받기로 정보 파일을 저장하세요 (계정 ${n}개)`;
+    btn("정보 파일 내려받기", () => InfoFile.download(), true);
+    btn("불러오기", () => { $("impUser").value = ""; $("impUser").click(); });
+  }
+  st.style.color = InfoFile.state === "err" ? "var(--bad)" : "";
+}
+InfoFile.onChange = () => { renderInfoFile(); renderUserBox(); };
+$("infoOpen2").onclick = async () => {
+  try {
+    if (!InfoFile.supported){ $("impUser").value = ""; $("impUser").click(); return; }
+    await (InfoFile.state === "needPerm" ? InfoFile.reconnect() : InfoFile.open());
+    $("authMsg").className = "msg ok"; $("authMsg").textContent = `정보 파일을 열었어요 (계정 ${Object.keys(Users.db.users).length}개). 로그인하세요.`;
+  } catch(e){ if (e.name !== "AbortError"){ $("authMsg").className = "msg bad"; $("authMsg").textContent = e.message; } }
+};
+$("impUser").onchange = async () => {
+  const f = $("impUser").files[0]; if (!f) return;
+  try { await InfoFile.importFile(f); InfoFile.set("none"); $("authMsg").className = "msg ok"; $("authMsg").textContent = "정보 파일을 불러왔어요. 로그인하세요."; }
+  catch(e){ InfoFile.set("err", e.message.startsWith("사용자") ? e.message : "파일을 읽지 못했어요."); $("authMsg").className = "msg bad"; $("authMsg").textContent = InfoFile.error; }
+};
+
+// 로그인/로그아웃 시 그 사용자의 설정·입력으로 바꿈
+function onUserChanged(){
+  S = {...DEFAULTS};
+  try { Object.assign(S, JSON.parse(store.get("settings") || "{}")); } catch(e){}
+  applyLook();
+  syncControls();
+  $("problem").value = store.get("problem");
+  $("solution").value = store.get("solution");
+  $("reply").value = store.get("reply");
+  renderUserBox();
+  if (data){
+    // 로그인: 지금 그린 풀이를 그 사용자 기록에 연결(로그인 전 ? 표시도 유지) / 로그아웃: 표시 비움
+    if (Users.current()) attachRecord(data.confused, data.learn);
+    else { data.confused = new Set(); data.learn = {}; curHist = null; curSaved = null; }
+    if (pendingSave && Users.current() && !isSaved()) toggleSave();
+    showProblem(); go(cur); showAnswer();
+  }
+  pendingSave = false;
+}
+renderUserBox();
+renderInfoFile();
+InfoFile.restore();
+
+// ───────── GeoGebra 로드 ─────────
+function onReady(a){
+  api = a; ready = true;
+  try { api.setErrorDialogsActive(false); } catch(e){}
+  $("loadmsg").remove();
+  api.setAxesVisible(false, false); api.setGridVisible(false);
+  if (pendingDraw){ pendingDraw = false; drawFromReply(); }
+}
+if (typeof GGBApplet === "undefined"){
+  $("loadmsg").innerHTML = "GeoGebra를 불러오지 못했어요.<br>인터넷에 연결된 상태에서 이 파일을 브라우저(크롬 등)로 직접 열어 주세요.";
+} else {
+  const s = $("stage");
+  new GGBApplet({
+    appName: "classic", width: s.clientWidth, height: s.clientHeight,
+    perspective: "G", language: "ko",
+    showToolBar: false, showAlgebraInput: false, showMenuBar: false,
+    showResetIcon: false, enableRightClick: false, enableLabelDrags: false,
+    enableShiftDragZoom: true, showZoomButtons: true, errorDialogsActive: false,
+    useBrowserForJS: true, appletOnLoad: onReady
+  }, true).inject("ggb");
+}
+}
+</script>
+</body>
+</html>
