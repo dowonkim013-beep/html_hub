@@ -8,6 +8,9 @@
     },
     "graphing-calculator_v4.html": {
       "name": "Desmos_v2"
+    },
+    "sample-counter.html": {
+      "desc": "추가가 잘 되는지 확인용 예제입니다. 지워도"
     }
   }
 }
