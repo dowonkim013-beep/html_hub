@@ -16,6 +16,9 @@
     "geometry_solver_v14.html": {
       "name": "기하 문제 풀이 프로그램",
       "desc": "Geogebra를 이용한 이해하기 쉬운 기하 문제 풀이"
+    },
+    "tetris.html": {
+      "desc": "그냥 테트리스"
     }
   }
 }
