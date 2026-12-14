@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1학년 사회 기말</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f1ea,#16181c);--card:light-dark(#fff,#20232a);--ink:light-dark(#1b1d21,#eceae4);--mute:light-dark(#6b6f78,#9aa0aa);--line:light-dark(#e2ddd2,#33373f);--main:#1f5c4a;--acc:#f2b632;--hide:light-dark(#e9e4d8,#2c3038)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 14px}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* 홈 */
+#home{min-height:100vh;display:flex;flex-direction:column}
+.hero{background:var(--main);color:#fff;padding:48px 20px 40px}
+.hero h1{margin:0;font-size:clamp(32px,8vw,48px);line-height:1.1;font-weight:900}
+.hero p{margin:10px 0 0;opacity:.85}
+.tabs{max-width:720px;width:100%;margin:-20px auto 0;padding:0 16px;display:grid;gap:12px}
+.tab{display:flex;align-items:center;gap:16px;text-align:left;background:var(--card);color:var(--ink);padding:20px;border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.08);min-height:88px}
+.tab b{display:block;font-size:20px}
+.tab small{color:var(--mute)}
+.tab .badge{flex:none;width:52px;height:52px;border-radius:14px;background:var(--acc);color:#1b1d21;display:grid;place-items:center;font-weight:900;font-size:20px}
+.tab .arr{margin-left:auto;font-size:24px;color:var(--mute)}
+
+/* 학습 */
+.top{position:sticky;top:0;z-index:5;background:var(--main);color:#fff;padding:10px 12px}
+.top-row{display:flex;align-items:center;gap:8px;max-width:1000px;margin:0 auto}
+.top h2{margin:0;font-size:18px;flex:1}
+.back{background:rgba(255,255,255,.15);color:#fff}
+.prog{font-size:14px;opacity:.9;white-space:nowrap}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;max-width:1000px;margin:0 auto;scrollbar-width:none}
+.chip{flex:none;background:rgba(255,255,255,.14);color:#fff;min-height:38px;border-radius:999px;font-size:14px}
+.chip.on{background:var(--acc);color:#1b1d21;font-weight:700}
+.tools{max-width:1000px;margin:12px auto 0;padding:0 12px;display:flex;flex-wrap:wrap;gap:8px}
+.tools button{background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:14px}
+.help{max-width:1000px;margin:8px auto 0;padding:0 12px;color:var(--mute);font-size:13px}
+
+.list{max-width:1000px;margin:12px auto 60px;padding:0 12px;display:grid;gap:12px}
+.unit-h{margin:18px 4px 2px;font-size:15px;color:var(--main);font-weight:900}
+@media (prefers-color-scheme:dark){.unit-h{color:var(--acc)}}
+:root[data-theme=dark] .unit-h{color:var(--acc)}
+.row{background:var(--card);border-radius:14px;padding:14px;display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:14px;border:1px solid var(--line)}
+@media(max-width:640px){.row{grid-template-columns:minmax(0,1fr)}}
+.term{font-weight:900;font-size:19px;line-height:1.35;align-self:start;word-break:keep-all}
+.term .n{display:block;font-size:12px;color:var(--mute);font-weight:500}
+textarea{width:100%;min-height:76px;resize:vertical;font-size:16px;line-height:1.55;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.ans-wrap{margin-top:10px}
+.ans{position:relative;padding:10px 12px;border-radius:10px;border:2px dashed var(--line);background:var(--card);touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:ew-resize;line-height:1.7;word-break:keep-all;overflow-wrap:anywhere}
+.ans.drag{border-color:var(--acc)}
+.ans .on{color:var(--ink)}
+.ans .off{color:transparent;background:var(--hide);border-radius:4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.bar{height:5px;border-radius:5px;background:var(--line);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--acc)}
+.btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.show{background:var(--main);color:#fff;font-weight:700}
+.hideb{background:transparent;color:var(--mute);border:1px solid var(--line)}
+.hint{font-size:12px;color:var(--mute);margin-left:auto;align-self:center}
+</style>
+</head>
+<body>
+
+<section id="home">
+  <div class="hero">
+    <h1>공부 모음</h1>
+    <p>들어갈 탭을 고르세요.</p>
+  </div>
+  <div class="tabs" id="tabs"></div>
+</section>
+
+<section id="study" class="hidden">
+  <div class="top">
+    <div class="top-row">
+      <button class="back" id="back" aria-label="메인으로">←</button>
+      <h2 id="setTitle">1학년 사회 기말</h2>
+      <span class="prog" id="prog"></span>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="tools">
+    <button id="shuffle">섞기</button>
+    <button id="order">원래 순서</button>
+    <button id="hideAll">답 전부 가리기</button>
+    <button id="clearAll">내 답 지우기</button>
+  </div>
+  <p class="help">왼쪽 개념을 보고 오른쪽 칸에 답을 쓰세요. 점선 상자를 오른쪽으로 끌면 모범답안이 앞에서부터 조금씩 보이고, 왼쪽으로 끌면 다시 가려집니다.</p>
+  <div class="list" id="list"></div>
+</section>
+
+<script>
+{
+const SETS = [{
+  id: 'soc1-final',
+  title: '1학년 사회 기말',
+  sub: '선거와 정치 · 지방 자치 · 문화와 미디어 · 인권과 기본권',
+  units: [
+    {name: '선거와 정치', items: [
+      ['선거','대의 민주주의에서 국민을 대신할 대표를 뽑는 과정'],
+      ['선거의 기능','대표자 선출, 대표자에게 정당성 부여, 정치권력 통제, 국민이 정치에 참여(주권 행사)'],
+      ['투표','선거를 하거나 찬성, 반대를 결정할 때에 투표용지에 의사를 표시하는 것'],
+      ['보통선거','일정 나이 이상의 모든 국민에게 선거권을 부여해야 한다는 원칙'],
+      ['평등선거','모든 유권자에게 동등한 가치의 투표권을 주어야 한다는 원칙'],
+      ['직접선거','유권자가 대리인을 거치지 않고 자신이 직접 투표해야 한다는 원칙'],
+      ['비밀선거','유권자가 누구에게 투표했는지 다른 사람이 알지 못하도록 해야 한다는 원칙'],
+      ['유권자','선거에 참여하여 대표자를 선출할 수 있는 권리를 가진 사람, 한국은 만 18세 이상이면 누구나 유권자가 됨'],
+      ['유권자의 활동','후보자 비교, 선거 과정 감시, 투표권 행사, 선거운동 참여'],
+      ['정책','공적인 문제를 해결하거나 공공의 목표를 달성하기 위하여 공공 기관이 수행하는 활동 방향이나 계획'],
+      ['공약','정부, 정당, 선거의 후보자들이 국민에게 실행하겠다며 제시하는 공적인 약속'],
+      ['정당','비슷한 정치적 입장이나 의견을 가진 사람들이 모여 공공의 이익을 실현하고 정치 권력을 획득하고자 만든 집단'],
+      ['정당의 활동','후보자 추천, 공약 개발, 정치적 이념 홍보, 선거 운동 지원, 정치 사회화'],
+      ['정치 주체','자신의 이익이나 가치에 따라 다양한 의견과 요구를 표출하고 공동체의 의사 결정에 영향력을 행사하는 개인이나 집단'],
+      ['이익 집단','이해관계를 같이 하는 사람들이 그들의 특수한 이익을 실현하기 위해 만든 단체'],
+      ['시민단체','사회문제를 해결하고 공익을 실현하기 위해 시민들이 자발적으로 만든 단체'],
+      ['언론','신문, 방송, 인터넷 등의 미디어를 통해 정치에 관한 전반적인 정보를 제공하는 정치 주체'],
+      ['국가기관','국정을 운영하기 위해 설치한 입법·행정·사법 기관을 통틀어 이르는 말'],
+      ['공식적 정치 주체','헌법에 따라 정책을 공식적으로 결정하고 집행할 수 있는 정치 주체'],
+      ['비공식적 정치 주체','정책을 결정하고 집행할 공식적인 권한은 없지만 정치과정에 참여하여 영향을 행사하는 정치주체'],
+      ['정치과정','정치주체의 다양한 요구를 수렴하고 갈등을 조정하여 민주적이고 합리적인 절차에 따라 정책을 결정하고 집행하는 과정'],
+      ['이익 표출','개인이나 집단이 그들의 다양한 의견과 요구 사항 등을 다양한 방법으로 자유롭게 표현함'],
+      ['이익 집약','언론이나 정당 등이 시민의 다양한 이익을 모아 요약하고 대안을 제시함'],
+      ['정책 결정','국회는 관련 법률을 제정하고, 정부와 함께 정책을 결정함'],
+      ['정책 집행','정치과정을 통해 결정된 정책을 정부가 구체화하여 실제로 집행함'],
+      ['정책 평가 및 환류','국민의 평가를 받아 정책이 수정 또는 보완되기도 하고, 새로운 정책이 만들어지기도 함']
+    ]},
+    {name: '지방 자치와 주민 참여', items: [
+      ['지방 자치','일정한 지역에서 사는 주민들이 그 지역의 일을 스스로 처리하는 것'],
+      ['지방 자치의 중요성','지역 실정에 맞는 정치 실시 / 국가 권력이 중앙 정부에 집중되는 것을 막음 → 권력 분립 실현 / 지역 주민의 정치 참여 기회 확대 → 민주주의 훈련 및 실천'],
+      ['민주주의 학교','주민이 지방 자치를 통해 민주주의를 직접 체험하고 배울 수 있음'],
+      ['풀뿌리 민주주의','주민의 자발적인 참여로 민주주의의 기초를 다지고 발전시킬 수 있음'],
+      ['광역 / 기초 자치 단체','광역: 특별시, 광역시, 특별자치시, 도, 특별자치도 / 기초: 시, 군, 구'],
+      ['지방 의회(의결 기관)','지역 실정에 맞는 조례를 제정·개정하거나 폐지함 / 지방 자치 단체가 사용할 예산을 심의·확정함 / 집행 기관이 일을 잘하고 있는지 견제하고 감시함'],
+      ['지방 자치 단체장(집행 기관)','지방 의회가 만든 조례를 실천하는 데 필요한 규칙을 만듦 / 지역의 재산을 관리하며 예산안을 편성하고 집행함 / 지역 내 이해관계를 조정하면서 지역을 위한 각종 행정사무를 처리함'],
+      ['조례','법령의 범위 내에서 지방 의회의 의결로 제정되어 해당 지역의 일에 적용되는 법'],
+      ['규칙','법령과 조례를 시행하기 위해 해당 범위 내의 구체적인 사무에 관하여 제정한 법'],
+      ['예산','필요한 비용을 미리 헤아려 계산함'],
+      ['심의','어떤 안건을 자세히 심사하고 검토하여 협의하는 것'],
+      ['지방선거','주민을 대표하여 지역의 일을 담당할 지방 의회 의원과 지방 자치 단체장을 선출하는 과정'],
+      ['주민투표','지역 사회의 중요한 사항이나 정책에 관하여 주민이 직접 투표로 자신의 의사를 표시하는 제도'],
+      ['주민소환','지역 대표가 직무를 잘 수행하지 못할 때 주민이 투표로 지역 공직자의 해임 여부를 결정하는 제도'],
+      ['주민조례발안제도','지역 주민이 직접 지방 의회에 조례를 제정하거나 개정 또는 폐지할 것을 제안할 수 있는 제도'],
+      ['주민청원','지역 주민이 지역 행정에 관한 의견이나 요구 사항을 지방 자치 단체에 문서로 제출하는 제도'],
+      ['주민참여예산제','주민이 지방 자치 단체의 예산 편성 과정에 참여하여 예산의 우선순위 등을 결정하는 제도'],
+      ['주민감사청구제','지방 자치 단체의 업무 수행이 법에 위반되거나 공익을 침해한다고 인정되는 경우 감사를 요청할 수 있는 제도']
+    ]},
+    {name: '문화와 미디어', items: [
+      ['문화의 좁은 의미','교양이 있거나 세련된 모습 / 문학이나 예술'],
+      ['문화의 넓은 의미','한 사회의 구성원이 공통으로 가지는 전반적인 생활양식'],
+      ['생활양식','사람들이 살아가는 방식으로, 기본적인 의식주뿐만 아니라 정치, 경제, 사회, 문화, 가치관, 규범 등이 모두 포함된다.'],
+      ['문화인 것','한 사회의 구성원들이 주어진 환경에 적응하는 과정에서 발전시켜 온 생활 방식(물질문화 + 비물질문화)'],
+      ['문화가 아닌 것','유전, 본능에 따른 행동, 개인의 버릇이나 습관, 자연 현상'],
+      ['물질문화','문화 중 우리가 일상생활에서 직접 보고 만질 수 있는 요소 / 의식주와 관련된 기본적 욕구 충족을 위한 도구나 기술'],
+      ['비물질문화','문화 중 눈에 보이지 않는 요소 / 보다 높은 수준의 욕구 충족과 사회 질서를 유지하기 위한 요소들로 구성'],
+      ['문화의 보편성','모든 사회나 문화에 공통으로 나타나는 모습이나 특징이 있음'],
+      ['문화의 특수성','각 사회의 문화에 서로 다른 모습이나 독특한 특징이 나타남'],
+      ['공유성','한 사회의 구성원들은 그들만의 문화를 공유함 → 특정한 상황에서 상대방의 행동을 예측할 수 있음'],
+      ['학습성','문화는 속한 사회에서 후천적으로 배워 익히는 것임 → 어느 사회에서 자랐느냐에 따라 행동이 달라짐'],
+      ['축적성','문화는 언어로 전해지거나 문자로 기록되어 다음 세대에 전달됨 → 문화의 내용이 더욱 풍성하고 다양해짐'],
+      ['변동성','문화는 고정된 것이 아니라 끊임없이 변화함 → 시간의 흐름에 따라 사라지거나 새로운 것이 나타나기도 함'],
+      ['전체성(총체성)','한 사회의 문화를 구성하는 요소들은 서로 밀접한 관계를 유지하면서 하나의 전체를 이룸 → 문화의 한 부분이 변화하면 다른 부분에도 영향을 미침'],
+      ['미디어','지식과 정보를 주고받을 때 사용하는 수단'],
+      ['미디어 속 문화와 정보의 특징','상품의 성격, 자극적·선정적 내용, 상업적 성격, 다양한 콘텐츠 생산 및 유통, 사용자 맞춤형 서비스 제공'],
+      ['미디어 리터러시','미디어에서 접하는 정보를 분석하여 평가하고 활용하며, 나아가 정보를 창조하고 소통하는 능력'],
+      ['문화의 다양성','지역, 세대, 민족, 종교, 언어 등 배경이 서로 다른 집단마다 의식주, 언어, 법과 관습, 제도 등 문화를 이루는 모든 요소가 제각기 다른 모습을 보임'],
+      ['다문화 사회','다양한 문화가 공존하는 사회'],
+      ['자문화 중심주의','자신의 문화만 우수하고 올바르며 다른 문화는 열등하고 잘못된 것으로 여기는 태도'],
+      ['문화 사대주의','특정 문화를 우수하고 올바른 것으로 여겨 동경하거나 따르면서 자신의 문화를 열등하고 잘못된 것으로 여기는 태도'],
+      ['문화 상대주의','문화의 상대성을 인정하고 그 사회의 환경과 사회적 맥락 속에서 문화를 이해하려는 태도'],
+      ['문화의 상대성','같은 문화의 가치를 지역이나 시대에 따라 다르게 인식하는 현상'],
+      ['극단적 문화 상대주의','인간의 존엄성 등 보편적 가치를 무시하는 문화까지 문화 상대주의를 적용해 존중하는 것']
+    ]},
+    {name: '인권과 기본권', items: [
+      ['인권','인간이 마땅히 누려야 할 기본적인 권리'],
+      ['천부인권','인간이 태어날 때부터 지닌 권리'],
+      ['자연권','국가에서 보장하기 전부터 인간에게 자연적으로 부여된 권리'],
+      ['보편적 권리','모든 사람이 동등하게 누릴 수 있는 권리'],
+      ['세계 인권 선언','인권 보장의 보편적 기준 마련 (1948년 12월 국제연합 총회에서 채택됨)'],
+      ['기본권','헌법에 보장된 기본적 인권'],
+      ['인간의 존엄과 가치 및 행복추구권','헌법에 보장된 모든 기본권의 토대가 됨'],
+      ['자유권','국가 권력의 간섭을 받지 않고 자유롭게 생활할 수 있는 권리 / 역사가 가장 오래된 기본권, 소극적 권리'],
+      ['신체의 자유','불법한 체포·구속 등으로부터의 자유'],
+      ['정신적 자유','학문과 예술의 자유, 양심의 자유, 종교의 자유, 언론·출판의 자유 등'],
+      ['사회·경제적 자유','재산권, 거주 이전의 자유, 직업 선택의 자유 등'],
+      ['평등권','모든 국민이 정치적·경제적·사회적·문화적 생활의 모든 영역에서 성별, 종교, 사회적 신분, 인종, 장애 등에 의해 부당한 차별을 받지 않고 동등하게 대우받을 권리 / 다른 기본권 보장의 전제 / 종류: 법 앞의 평등'],
+      ['참정권','국민이 국가기관의 형성과 국가의 정치적 의사 결정에 참여할 수 있는 권리 / 종류: 선거권, 공무담임권, 국민 투표권 등'],
+      ['청구권','기본권이 침해되거나 침해될 우려가 있을 때 국가에 대하여 일정한 행위를 요구할 수 있는 권리 / 다른 기본권을 보장 받기 위한 수단적 성격의 권리 / 종류: 청원권, 재판 청구권, 국가 배상 청구권 등'],
+      ['사회권','국민이 국가에 대하여 인간다운 생활의 보장을 요구할 수 있는 권리 / 국가에 특정 행동을 요구할 수 있는 적극적 권리 / 종류: 교육받을 권리, 근로의 권리, 사회 보장을 받을 권리, 쾌적한 환경에서 살 권리 등']
+    ]}
+  ]
+}];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store = {
+  get(k){ try { return JSON.parse(localStorage.getItem(k)) || {}; } catch(e){ return {}; } },
+  set(k,v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+
+let set = null, unitIdx = -1, shuffled = false, items = [], answers = {}, reveal = {};
+
+// 홈 화면 탭
+$('#tabs').innerHTML = SETS.map((s,i) => {
+  const n = s.units.reduce((a,u) => a + u.items.length, 0);
+  return `<button class="tab" data-i="${i}"><span class="badge">사</span><span><b>${esc(s.title)}</b><small>${esc(s.sub)} · ${n}개</small></span><span class="arr">›</span></button>`;
+}).join('');
+$('#tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab'); if (!t) return;
+  openSet(+t.dataset.i);
+});
+
+function openSet(i){
+  set = SETS[i];
+  answers = store.get('ans-' + set.id);
+  reveal = {};
+  unitIdx = -1; shuffled = false;
+  $('#setTitle').textContent = set.title;
+  $('#chips').innerHTML = ['전체', ...set.units.map(u => u.name)]
+    .map((n,k) => `<button class="chip" data-u="${k-1}">${esc(n)}</button>`).join('');
+  $('#home').classList.add('hidden');
+  $('#study').classList.remove('hidden');
+  location.hash = 'soc1';
+  build(); window.scrollTo(0,0);
+}
+function goHome(){
+  $('#study').classList.add('hidden');
+  $('#home').classList.remove('hidden');
+  history.replaceState(null, '', location.pathname + location.search);
+}
+$('#back').onclick = goHome;
+window.addEventListener('hashchange', () => { if (!location.hash && set) goHome(); });
+
+$('#chips').addEventListener('click', e => {
+  const c = e.target.closest('.chip'); if (!c) return;
+  unitIdx = +c.dataset.u; build(); window.scrollTo(0,0);
+});
+$('#shuffle').onclick = () => { shuffled = true; build(); };
+$('#order').onclick = () => { shuffled = false; build(); };
+$('#hideAll').onclick = () => { reveal = {}; build(); };
+$('#clearAll').onclick = () => {
+  const b = $('#clearAll');
+  if (b.dataset.sure) { answers = {}; store.set('ans-' + set.id, answers); delete b.dataset.sure; b.textContent = '내 답 지우기'; build(); }
+  else { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 지워져요'; setTimeout(() => { delete b.dataset.sure; b.textContent = '내 답 지우기'; }, 3000); }
+};
+
+function build(){
+  document.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', +c.dataset.u === unitIdx));
+  items = [];
+  set.units.forEach((u,ui) => {
+    if (unitIdx >= 0 && ui !== unitIdx) return;
+    u.items.forEach((it,ii) => items.push({key: ui + '-' + ii, unit: u.name, term: it[0], ans: it[1], num: ii + 1}));
+  });
+  if (shuffled) for (let i = items.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [items[i], items[j]] = [items[j], items[i]]; }
+  let last = '';
+  $('#list').innerHTML = items.map((it,idx) => {
+    let head = '';
+    if (!shuffled && it.unit !== last) { head = `<div class="unit-h">${esc(it.unit)}</div>`; last = it.unit; }
+    return head + `<div class="row" data-k="${it.key}">
+      <div class="term"><span class="n">${shuffled ? esc(it.unit) : it.num}</span>${esc(it.term)}</div>
+      <div>
+        <textarea placeholder="여기에 답을 쓰세요" aria-label="${esc(it.term)} 답 쓰기">${esc(answers[it.key] || '')}</textarea>
+        <div class="ans-wrap">
+          <div class="ans" aria-label="모범답안 (끌어서 보기)"></div>
+          <div class="bar"><i></i></div>
+          <div class="btns">
+            <button class="show">모범답안</button>
+            <button class="hideb">가리기</button>
+            <span class="hint">→ 끌어서 조금씩</span>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  document.querySelectorAll('.row').forEach(paint);
+  progress();
+}
+
+function find(k){ return items.find(i => i.key === k); }
+function paint(row){
+  const it = find(row.dataset.k);
+  const chars = Array.from(it.ans);
+  const n = Math.max(0, Math.min(chars.length, reveal[it.key] || 0));
+  row.querySelector('.ans').innerHTML =
+    `<span class="on">${esc(chars.slice(0,n).join(''))}</span><span class="off">${esc(chars.slice(n).join(''))}</span>`;
+  row.querySelector('.bar i').style.width = (n / chars.length * 100) + '%';
+}
+function progress(){
+  const done = items.filter(i => (answers[i.key] || '').trim()).length;
+  $('#prog').textContent = `${done} / ${items.length} 작성`;
+}
+
+const list = $('#list');
+let saveT;
+list.addEventListener('input', e => {
+  if (e.target.tagName !== 'TEXTAREA') return;
+  const k = e.target.closest('.row').dataset.k;
+  answers[k] = e.target.value;
+  clearTimeout(saveT); saveT = setTimeout(() => store.set('ans-' + set.id, answers), 300);
+  progress();
+});
+list.addEventListener('click', e => {
+  const row = e.target.closest('.row'); if (!row) return;
+  const it = find(row.dataset.k);
+  if (e.target.closest('.show')) { reveal[it.key] = Array.from(it.ans).length; paint(row); }
+  if (e.target.closest('.hideb')) { reveal[it.key] = 0; paint(row); }
+});
+
+// 끌어서 조금씩 보이기: 상자 폭만큼 오른쪽으로 끌면 답 전체가 열림
+let drag = null;
+list.addEventListener('pointerdown', e => {
+  const box = e.target.closest('.ans'); if (!box) return;
+  const row = box.closest('.row'), it = find(row.dataset.k);
+  drag = {box, row, it, x: e.clientX, y: e.clientY, start: reveal[it.key] || 0, len: Array.from(it.ans).length, w: box.clientWidth, id: e.pointerId, live: false};
+});
+list.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.live) {
+    if (Math.abs(dx) < 6) return;
+    if (Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+    drag.live = true; drag.box.classList.add('drag');
+    try { drag.box.setPointerCapture(drag.id); } catch(err){}
+  }
+  e.preventDefault();
+  const n = Math.round(drag.start + dx / Math.max(drag.w * 0.85, 120) * drag.len);
+  reveal[drag.it.key] = Math.max(0, Math.min(drag.len, n));
+  paint(drag.row);
+});
+const end = e => { if (drag && e.pointerId === drag.id) { drag.box.classList.remove('drag'); drag = null; } };
+list.addEventListener('pointerup', end);
+list.addEventListener('pointercancel', end);
+
+if (location.hash === '#soc1') openSet(0);
+}
+</script>
+</body>
+</html>
